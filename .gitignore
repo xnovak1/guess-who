@@ -1,0 +1,20 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+
+# IDEs
+.idea/
+*.swp
+
+# Environment / secrets
+.env
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,19 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: var(--color-bg-app);
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.content {
+  flex: 1;
+  width: 100%;
+  max-width: calc(var(--content-max-width) + 2 * var(--space-page));
+  margin: 0 auto;
+  padding: 0 var(--space-page);
+}

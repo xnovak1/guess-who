@@ -1,0 +1,93 @@
+/*
+ * Design tokens from guess-who-design.md.
+ * The UI is dark-only by design, so there is no light variant.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --color-bg-canvas: #0a0a0b;
+  --color-bg-app: #111214;
+  --color-surface: #18191c;
+  --color-surface-raised: #16171a;
+  --color-surface-active: #1f2024;
+  --color-surface-active-strong: #26282c;
+
+  /* Borders */
+  --color-border: #2a2c31;
+  --color-border-subtle: #1c1d21;
+  --color-border-subtle-strong: #232428;
+  --color-border-focus: #55585f;
+  --color-bar-neutral: #3a3c42;
+
+  /* Text */
+  --color-text: #ededee;
+  --color-text-muted: #9a9ca3;
+  --color-text-faint: #7d8089;
+
+  /* Accent */
+  --color-accent: oklch(0.86 0.15 95);
+  --color-accent-tint: oklch(0.86 0.15 95 / 0.1);
+  --color-accent-border: oklch(0.86 0.15 95 / 0.35);
+  --color-on-accent: #111214;
+  --color-inverted-bg: #ededee;
+  --color-inverted-text: #111214;
+
+  /* Answers */
+  --color-yes: oklch(0.82 0.15 155);
+  --color-yes-tint: oklch(0.82 0.15 155 / 0.12);
+  --color-no: oklch(0.74 0.16 25);
+  --color-no-tint: oklch(0.74 0.16 25 / 0.12);
+  --color-idk: #9a9ca3;
+  --color-idk-tint: #1f2024;
+
+  /* Calendar */
+  --color-cal-solved: oklch(0.62 0.12 155);
+  --color-cal-unsolved: oklch(0.58 0.15 25);
+
+  /* Overlay */
+  --color-overlay: rgb(5 5 6 / 0.72);
+  --overlay-blur: 3px;
+
+  /* Typography */
+  --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --text-meta: 12px;
+  --text-label: 14px;
+  --text-body: 15px;
+  --text-wordmark: 18px;
+
+  /* Spacing */
+  --space-page: 20px;
+  --space-block: 22px;
+  --space-row: 13px;
+  --content-max-width: 520px;
+  --header-height: 56px;
+
+  /* Radius */
+  --radius-control: 12px;
+  --radius-card: 14px;
+  --radius-card-lg: 16px;
+  --radius-modal: 24px;
+  --radius-sheet: 28px;
+  --radius-pill: 999px;
+  --radius-cal: 7px;
+
+  /* Sizes */
+  --control-height: 48px;
+  --hit-target: 44px;
+  --avatar-size: 160px;
+
+  /* Elevation */
+  --shadow-modal: 0 30px 80px rgb(0 0 0 / 0.55);
+  --avatar-ring: 0 0 0 8px #141518;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --space-page: 32px;
+    --header-height: 64px;
+    --avatar-size: 190px;
+    --avatar-ring: 0 0 0 10px #141518;
+  }
+}

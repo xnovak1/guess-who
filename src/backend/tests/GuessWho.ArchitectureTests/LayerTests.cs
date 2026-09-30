@@ -1,0 +1,74 @@
+using NetArchTest.Rules;
+
+namespace GuessWho.ArchitectureTests;
+
+public class LayerTests
+{
+    public static TheoryData<string> ModuleNames => Modules.ModuleData();
+
+    [Theory]
+    [MemberData(nameof(ModuleNames))]
+    public void Domain_IsIndependentOfOuterLayersAndFrameworks(string module)
+    {
+        var domain = Modules.TryLoad(module, "Domain");
+        if (domain is null)
+        {
+            return;
+        }
+
+        var result = Types.InAssembly(domain)
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                Modules.Namespace(module, "Application"),
+                Modules.Namespace(module, "Infrastructure"),
+                "Microsoft.EntityFrameworkCore",
+                "Microsoft.AspNetCore",
+                "Amazon")
+            .GetResult();
+
+        result.IsSuccessful.ShouldBeTrue($"Offending types: {ModuleBoundaryTests.Offenders(result)}");
+    }
+
+    [Theory]
+    [MemberData(nameof(ModuleNames))]
+    public void Application_DoesNotDependOnInfrastructureOrWeb(string module)
+    {
+        var application = Modules.TryLoad(module, "Application");
+        application.ShouldNotBeNull();
+
+        var result = Types.InAssembly(application)
+            .ShouldNot()
+            .HaveDependencyOnAny(
+                Modules.Namespace(module, "Infrastructure"),
+                "Microsoft.AspNetCore",
+                "Amazon")
+            .GetResult();
+
+        result.IsSuccessful.ShouldBeTrue($"Offending types: {ModuleBoundaryTests.Offenders(result)}");
+    }
+
+    [Fact]
+    public void GameApplication_IsIndependentOfLlmProviders()
+    {
+        var application = Modules.TryLoad("Game", "Application");
+        application.ShouldNotBeNull();
+
+        var result = Types.InAssembly(application)
+            .ShouldNot()
+            .HaveDependencyOnAny("Microsoft.Extensions.AI", "OpenAI", "Anthropic", "OllamaSharp", "Azure.AI")
+            .GetResult();
+
+        result.IsSuccessful.ShouldBeTrue($"Offending types: {ModuleBoundaryTests.Offenders(result)}");
+    }
+
+    [Fact]
+    public void SharedKernel_DoesNotDependOnModules()
+    {
+        var result = Types.InAssembly(typeof(SharedKernel.Result).Assembly)
+            .ShouldNot()
+            .HaveDependencyOnAny(Modules.Names.Select(m => $"GuessWho.{m}").ToArray())
+            .GetResult();
+
+        result.IsSuccessful.ShouldBeTrue($"Offending types: {ModuleBoundaryTests.Offenders(result)}");
+    }
+}

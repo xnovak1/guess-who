@@ -19,9 +19,9 @@ Assumptions (easy to change): the daily puzzle rolls over at 00:00 UTC. Admin ge
 
 ## 1. Repository layout
 ```
+GuessWho.slnx                      – root solution with all .NET projects
 /src
   /backend
-    GuessWho.slnx
     /Host/GuessWho.Api                 – composition root, endpoint mapping, auth, middleware
     /Shared/GuessWho.SharedKernel      – Result<T>, Entity base, IClock, domain errors
     /Modules
@@ -181,7 +181,8 @@ Each slice follows red → green → refactor, in this order:
 ```csharp
 var pg      = builder.AddPostgres("postgres").WithImageTag("18").WithPgAdmin().WithDataVolume();
 var db      = pg.AddDatabase("guesswho");
-var minio   = builder.AddMinioContainer("minio");            // CommunityToolkit.Aspire.Hosting.Minio
+var minio   = builder.AddMinioContainer("minio")             // CommunityToolkit.Aspire.Hosting.Minio
+                     .WithImageRegistry("cgr.dev").WithImage("chainguard/minio"); // minio/minio is gone from Docker Hub
 var llmProvider = builder.AddParameter("llm-provider");          // values from AppHost user-secrets
 var llmModel    = builder.AddParameter("llm-model");
 var llmEndpoint = builder.AddParameter("llm-endpoint");
@@ -213,7 +214,7 @@ This gives the five containers or resources the spec lists: frontend, backend, P
 7. **Deployment**: Dockerfiles, nginx.conf, docker-compose.yml, README run instructions for Aspire and compose.
 
 ## 8. Verification
-- `dotnet test src/backend/GuessWho.slnx`: unit, architecture, and integration tests (needs Docker for Testcontainers).
+- `dotnet test --solution GuessWho.slnx`: unit, architecture, and integration tests (needs Docker for Testcontainers).
 - `cd src/frontend && npm test` and `npm run build`.
 - `dotnet run --project src/aspire/GuessWho.AppHost`: open the Aspire dashboard and check that all 5 resources are healthy. Then in the browser pane at the frontend URL:
   1. Play anonymously: ask several questions and see Yes/No/I don't know.

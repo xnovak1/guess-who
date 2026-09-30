@@ -1,0 +1,18 @@
+:host {
+  display: block;
+}
+
+.game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-block);
+  padding: calc(var(--space-block) * 1.5) 0;
+}
+
+.caption {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+  text-align: center;
+}

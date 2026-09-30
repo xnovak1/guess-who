@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../GuessWho.Game.Domain/GuessWho.Game.Domain.csproj" />
+    <ProjectReference Include="../GuessWho.Game.Contracts/GuessWho.Game.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

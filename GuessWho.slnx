@@ -1,0 +1,40 @@
+<Solution>
+  <Folder Name="/Aspire/">
+    <Project Path="src/aspire/GuessWho.AppHost/GuessWho.AppHost.csproj" />
+    <Project Path="src/aspire/GuessWho.ServiceDefaults/GuessWho.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/Host/">
+    <Project Path="src/backend/Host/GuessWho.Api/GuessWho.Api.csproj" />
+  </Folder>
+  <Folder Name="/Shared/">
+    <Project Path="src/backend/Shared/GuessWho.SharedKernel/GuessWho.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Catalog/">
+    <Project Path="src/backend/Modules/Catalog/GuessWho.Catalog.Application/GuessWho.Catalog.Application.csproj" />
+    <Project Path="src/backend/Modules/Catalog/GuessWho.Catalog.Contracts/GuessWho.Catalog.Contracts.csproj" />
+    <Project Path="src/backend/Modules/Catalog/GuessWho.Catalog.Domain/GuessWho.Catalog.Domain.csproj" />
+    <Project Path="src/backend/Modules/Catalog/GuessWho.Catalog.Infrastructure/GuessWho.Catalog.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Game/">
+    <Project Path="src/backend/Modules/Game/GuessWho.Game.Application/GuessWho.Game.Application.csproj" />
+    <Project Path="src/backend/Modules/Game/GuessWho.Game.Contracts/GuessWho.Game.Contracts.csproj" />
+    <Project Path="src/backend/Modules/Game/GuessWho.Game.Domain/GuessWho.Game.Domain.csproj" />
+    <Project Path="src/backend/Modules/Game/GuessWho.Game.Infrastructure/GuessWho.Game.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Identity/">
+    <Project Path="src/backend/Modules/Identity/GuessWho.Identity.Application/GuessWho.Identity.Application.csproj" />
+    <Project Path="src/backend/Modules/Identity/GuessWho.Identity.Contracts/GuessWho.Identity.Contracts.csproj" />
+    <Project Path="src/backend/Modules/Identity/GuessWho.Identity.Infrastructure/GuessWho.Identity.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Statistics/">
+    <Project Path="src/backend/Modules/Statistics/GuessWho.Statistics.Application/GuessWho.Statistics.Application.csproj" />
+    <Project Path="src/backend/Modules/Statistics/GuessWho.Statistics.Contracts/GuessWho.Statistics.Contracts.csproj" />
+    <Project Path="src/backend/Modules/Statistics/GuessWho.Statistics.Domain/GuessWho.Statistics.Domain.csproj" />
+    <Project Path="src/backend/Modules/Statistics/GuessWho.Statistics.Infrastructure/GuessWho.Statistics.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="src/backend/tests/GuessWho.ArchitectureTests/GuessWho.ArchitectureTests.csproj" />
+    <Project Path="src/backend/tests/GuessWho.IntegrationTests/GuessWho.IntegrationTests.csproj" />
+    <Project Path="src/backend/tests/GuessWho.SharedKernel.UnitTests/GuessWho.SharedKernel.UnitTests.csproj" />
+  </Folder>
+</Solution>
