@@ -29,6 +29,7 @@ The architecture will look like this:
 - pages - pages by domain
 
 Every component will have a clear .html, .css, .ts separation.
+Wireframes are in file guess-who-wireframes.html and design material is in guess-who-design.md and guess-who-design.html.
 
 ## Backend
 Backend will be implemented with ASP.NET, .NET 10, Entity Framework.
