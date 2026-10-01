@@ -1,3 +1,29 @@
 <header class="header">
   <a class="wordmark" routerLink="/">Guess Who?</a>
+
+  @if (auth.ready()) {
+    @if (auth.user(); as user) {
+      <div class="account">
+        <button
+          class="pill"
+          type="button"
+          aria-haspopup="menu"
+          aria-controls="account-menu"
+          [attr.aria-expanded]="menuOpen()"
+          (click)="toggleMenu($event)"
+        >
+          {{ '@' + user.username }}
+        </button>
+        @if (menuOpen()) {
+          <div id="account-menu" class="menu" role="menu">
+            <button class="menu-item" type="button" role="menuitem" (click)="logout()">
+              Log out
+            </button>
+          </div>
+        }
+      </div>
+    } @else {
+      <button class="pill" type="button" (click)="auth.openDialog('login')">Log in</button>
+    }
+  }
 </header>

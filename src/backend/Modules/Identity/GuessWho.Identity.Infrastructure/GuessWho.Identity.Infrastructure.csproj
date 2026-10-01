@@ -5,7 +5,22 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../GuessWho.Identity.Application/GuessWho.Identity.Application.csproj" />
+    <ProjectReference Include="../../Game/GuessWho.Game.Contracts/GuessWho.Game.Contracts.csproj" />
+    <ProjectReference Include="../../../Shared/GuessWho.SharedKernel.Infrastructure/GuessWho.SharedKernel.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GuessWho.Identity.UnitTests" />
+    <InternalsVisibleTo Include="GuessWho.IntegrationTests" />
   </ItemGroup>
 
 </Project>

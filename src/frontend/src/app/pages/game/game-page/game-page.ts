@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { AuthStore } from '@core/auth/auth.store';
 import { Avatar } from '@shared/ui/avatar/avatar';
 import { GameStore } from '../data/game.store';
 import { QuestionHistory } from '../question-history/question-history';
@@ -15,4 +16,10 @@ import { RevealModal } from '../reveal-modal/reveal-modal';
 })
 export class GamePage {
   protected readonly store = inject(GameStore);
+  protected readonly auth = inject(AuthStore);
+
+  protected signUp(): void {
+    this.store.closeReveal();
+    this.auth.openDialog('signup');
+  }
 }

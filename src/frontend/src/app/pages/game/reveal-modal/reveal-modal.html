@@ -20,6 +20,9 @@
 
         <div class="actions">
           <button class="share" type="button" (click)="share()">Share</button>
+          @if (!signedIn()) {
+            <button class="ghost" type="button" (click)="signUp.emit()">Sign up</button>
+          }
         </div>
         <p class="feedback" role="status">
           @switch (shareResult()) {

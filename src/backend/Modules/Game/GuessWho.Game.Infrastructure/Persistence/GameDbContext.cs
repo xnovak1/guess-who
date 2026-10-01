@@ -67,7 +67,12 @@ internal sealed class GameSessionRepository(GameDbContext db) : IGameSessionRepo
     public Task<GameSession?> GetAsync(Guid playerId, DateOnly date, CancellationToken cancellationToken) =>
         db.Sessions.SingleOrDefaultAsync(s => s.PlayerId == playerId && s.PuzzleDate == date, cancellationToken);
 
+    public async Task<IReadOnlyList<GameSession>> ListByPlayerAsync(Guid playerId, CancellationToken cancellationToken) =>
+        await db.Sessions.Where(s => s.PlayerId == playerId).ToListAsync(cancellationToken);
+
     public void Add(GameSession session) => db.Sessions.Add(session);
+
+    public void Remove(GameSession session) => db.Sessions.Remove(session);
 }
 
 /// <summary>Lets <c>dotnet ef</c> create migrations without starting the application.</summary>

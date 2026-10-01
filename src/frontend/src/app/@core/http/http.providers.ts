@@ -1,5 +1,11 @@
 import { EnvironmentProviders } from '@angular/core';
-import { provideHttpClient, withFetch, withXsrfConfiguration } from '@angular/common/http';
+import {
+  provideHttpClient,
+  withFetch,
+  withInterceptors,
+  withXsrfConfiguration,
+} from '@angular/common/http';
+import { antiforgeryRetryInterceptor } from './antiforgery.interceptor';
 
 /**
  * HTTP setup for the same-origin API (served under /api).
@@ -10,5 +16,6 @@ export function provideApiHttp(): EnvironmentProviders {
   return provideHttpClient(
     withFetch(),
     withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
+    withInterceptors([antiforgeryRetryInterceptor]),
   );
 }

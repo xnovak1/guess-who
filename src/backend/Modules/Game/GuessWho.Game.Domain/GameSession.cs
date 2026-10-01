@@ -94,6 +94,33 @@ public sealed partial class GameSession : Entity<Guid>
         return question;
     }
 
+    /// <summary>Hands the session over to another player, e.g. when an anonymous player signs in.</summary>
+    public void TransferTo(Guid playerId)
+    {
+        if (playerId == Guid.Empty)
+        {
+            throw new ArgumentException("A player id is required.", nameof(playerId));
+        }
+
+        PlayerId = playerId;
+    }
+
+    /// <summary>
+    /// Whether this session should be kept over <paramref name="other"/> for the same day when two players
+    /// are merged: a solved game beats an unsolved one; otherwise the one with more questions wins.
+    /// </summary>
+    public bool IsFurtherThan(GameSession other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        if (Status != other.Status)
+        {
+            return Status == GameStatus.Solved;
+        }
+
+        return _questions.Count > other._questions.Count;
+    }
+
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
 }

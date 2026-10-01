@@ -1,0 +1,150 @@
+app-modal {
+  --modal-width: 420px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 16px 20px 28px;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.lead {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+  text-wrap: pretty;
+}
+
+.close {
+  flex: 0 0 auto;
+  width: var(--hit-target);
+  height: var(--hit-target);
+  margin: -10px -10px 0 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  color: var(--color-text);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.field input {
+  height: var(--control-height);
+  padding: 0 14px;
+  background: var(--color-bg-app);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 400;
+}
+
+.field input:focus,
+.field input:focus-visible {
+  outline: none;
+  border-color: var(--color-border-focus);
+}
+
+.field input[aria-invalid='true'] {
+  border-color: var(--color-no);
+}
+
+.field-error,
+.error {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-no);
+}
+
+.submit {
+  height: var(--control-height);
+  margin-top: 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-inverted-bg);
+  color: var(--color-inverted-text);
+  font-size: var(--text-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.switch {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .field input {
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 768px) {
+  .form {
+    padding: 28px;
+  }
+
+  .field input,
+  .submit {
+    height: var(--hit-target);
+  }
+
+  .submit {
+    font-size: var(--text-label);
+  }
+}

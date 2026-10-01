@@ -6,6 +6,8 @@ public class ErrorTests
 {
     [Theory]
     [InlineData(ErrorType.Validation)]
+    [InlineData(ErrorType.Unauthorized)]
+    [InlineData(ErrorType.TooManyRequests)]
     [InlineData(ErrorType.NotFound)]
     [InlineData(ErrorType.Conflict)]
     [InlineData(ErrorType.Forbidden)]
@@ -16,6 +18,8 @@ public class ErrorTests
         var error = type switch
         {
             ErrorType.Validation => Error.Validation("c", "d"),
+            ErrorType.Unauthorized => Error.Unauthorized("c", "d"),
+            ErrorType.TooManyRequests => Error.TooManyRequests("c", "d"),
             ErrorType.NotFound => Error.NotFound("c", "d"),
             ErrorType.Conflict => Error.Conflict("c", "d"),
             ErrorType.Forbidden => Error.Forbidden("c", "d"),

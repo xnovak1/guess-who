@@ -40,5 +40,6 @@
     <Project Path="src/backend/tests/GuessWho.SharedKernel.UnitTests/GuessWho.SharedKernel.UnitTests.csproj" />
     <Project Path="src/backend/tests/Modules/GuessWho.Catalog.UnitTests/GuessWho.Catalog.UnitTests.csproj" />
     <Project Path="src/backend/tests/Modules/GuessWho.Game.UnitTests/GuessWho.Game.UnitTests.csproj" />
+    <Project Path="src/backend/tests/Modules/GuessWho.Identity.UnitTests/GuessWho.Identity.UnitTests.csproj" />
   </Folder>
 </Solution>

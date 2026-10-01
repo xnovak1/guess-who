@@ -25,6 +25,17 @@ var backend = builder.AddProject<Projects.GuessWho_Api>("backend")
     .WaitFor(minio)
     .WithHttpHealthCheck("/health");
 
+// Administrator account "admin". The password is generated once and kept in the AppHost user-secrets
+// (Parameters:admin-password); see it in the dashboard under the backend's parameters.
+var adminPassword = builder.AddParameter(
+    "admin-password",
+    new GenerateParameterDefault { MinLength = 16, Special = false },
+    secret: true,
+    persist: true);
+backend
+    .WithEnvironment("Identity__Admin__Username", "admin")
+    .WithEnvironment("Identity__Admin__Password", adminPassword);
+
 // Answer engine (LLM) settings come from the AppHost configuration, e.g. user-secrets:
 //   AnswerEngine:Provider / Model / Endpoint, and the key as Parameters:answer-engine-api-key.
 // Without them the backend uses its keyword-matching fake engine.

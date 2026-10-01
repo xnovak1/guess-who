@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { AuthStore } from '@core/auth/auth.store';
 import { gameState } from '../data/game.testing';
 import { GamePage } from './game-page';
 
@@ -134,7 +135,7 @@ describe('GamePage', () => {
     await fixture.whenStable();
     expect(dialog.open).toBe(false);
 
-    element.querySelector<HTMLButtonElement>('.secondary')!.click();
+    element.querySelector<HTMLButtonElement>('.text-link')!.click();
     await fixture.whenStable();
     expect(dialog.open).toBe(true);
   });
@@ -145,7 +146,41 @@ describe('GamePage', () => {
     expect((element.querySelector('app-reveal-modal dialog') as HTMLDialogElement).open).toBe(
       false,
     );
+    expect(element.querySelector('.secondary')?.textContent?.trim()).toBe('Sign up to track stats');
+  });
+
+  it('invites anonymous winners to sign up, from the page and from the reveal', async () => {
+    const { fixture, element } = await render(gameState([['Marie Curie', 'Correct']]));
+    const auth = TestBed.inject(AuthStore);
+
+    element.querySelector<HTMLButtonElement>('.secondary')!.click();
+    expect(auth.dialog()).toBe('signup');
+
+    auth.closeDialog();
+    element.querySelector<HTMLButtonElement>('.text-link')!.click();
+    await fixture.whenStable();
+    const dialog = element.querySelector('app-reveal-modal dialog') as HTMLDialogElement;
+    dialog.querySelector<HTMLButtonElement>('.ghost')!.click();
+    await fixture.whenStable();
+
+    expect(auth.dialog()).toBe('signup');
+    expect(dialog.open).toBe(false);
+  });
+
+  it('shows the account game after signing in', async () => {
+    const { fixture, element } = await render(gameState([['Is she alive?', 'No']]));
+    const auth = TestBed.inject(AuthStore);
+
+    const signedIn = auth.login({ username: 'jane_doe', password: 'secret123' });
+    http
+      .expectOne('/api/auth/login')
+      .flush({ user: { id: '1', username: 'jane_doe', roles: ['User'] } });
+    await signedIn;
+    http.expectOne('/api/game/today').flush(gameState([['Marie Curie', 'Correct']]));
+    await fixture.whenStable();
+
     expect(element.querySelector('.secondary')?.textContent?.trim()).toBe("See today's result");
+    expect(element.querySelector('.text-link')).toBeNull();
   });
 
   it('explains when there is no puzzle today', async () => {

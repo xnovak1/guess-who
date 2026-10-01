@@ -115,6 +115,23 @@ dotnet ef migrations add <Name> --project src/backend/Modules/Catalog/GuessWho.C
 
 The backend applies migrations on startup; turn this off with `Database:MigrateOnStartup=false`.
 
+## Accounts (Identity)
+
+- Accounts are optional: a username (3–20 characters: letters, digits, `.`, `_`, `-`) and a password of at least 8 characters. They are stored with ASP.NET Identity in the `identity` schema and have the roles `User` and `Admin`.
+- Endpoints under `/api/auth`:
+
+| Method & path | Purpose |
+|---|---|
+| `GET /me` | The signed-in user (or `null`); also issues the antiforgery token |
+| `POST /register`, `POST /login` | Create an account / sign in (rate limited per IP: `RateLimiting:AuthAttemptsPerMinute`) |
+| `POST /logout` | Sign out |
+| `POST /change-password` | Change the password (signed in) |
+
+- The session is an HttpOnly `gw_auth` cookie (SameSite=Lax, 30 days, sliding). The API answers 401/403 instead of redirecting. Five wrong passwords lock the account for five minutes.
+- Signing up or logging in moves the games played anonymously to the account. For a day played both ways, the further game is kept: solved beats unsolved, then more questions wins, and a tie keeps the account's game. Afterwards the anonymous `gw_pid` cookie is removed.
+- CSRF: every state-changing `/api` request must echo the `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header. Angular does this automatically, and the SPA refetches a stale token once and retries.
+- Administrator: on startup, the backend creates `Identity:Admin:Username` (default `admin`) with `Identity:Admin:Password` when a password is configured. Under Aspire, the password is generated once and stored in the AppHost user-secrets as `Parameters:admin-password`. You can also find it in the dashboard under the backend's parameters.
+
 ## Tests
 
 Backend (unit, architecture, and integration tests; the integration tests start PostgreSQL and MinIO containers, so Docker must be running):

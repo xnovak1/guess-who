@@ -206,7 +206,12 @@ internal sealed class InMemoryGameSessionRepository : IGameSessionRepository, IG
     public Task<GameSession?> GetAsync(Guid playerId, DateOnly date, CancellationToken cancellationToken) =>
         Task.FromResult(Items.SingleOrDefault(s => s.PlayerId == playerId && s.PuzzleDate == date));
 
+    public Task<IReadOnlyList<GameSession>> ListByPlayerAsync(Guid playerId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<GameSession>>(Items.Where(s => s.PlayerId == playerId).ToList());
+
     public void Add(GameSession session) => Items.Add(session);
+
+    public void Remove(GameSession session) => Items.Remove(session);
 
     public Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken)
     {
