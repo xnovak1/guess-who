@@ -19,6 +19,7 @@ src/
     tests/                 unit, architecture and integration tests
   aspire/                  .NET Aspire AppHost + ServiceDefaults (local development)
   frontend/                Angular 22 app (@core, @shared, pages)
+deploy/                    Dockerfiles, nginx config and docker compose for deployment
 ```
 
 Modules talk to each other only through their `*.Contracts` projects. Each module owns its own PostgreSQL schema in the shared database. Architecture tests in `src/backend/tests/GuessWho.ArchitectureTests` enforce both rules.
@@ -52,6 +53,36 @@ Open the dashboard with the login link the console prints (dashboard at http://l
 All containers stop when the AppHost exits. Postgres and MinIO data is kept in the named Docker volumes `guesswho.apphost-*-postgres-data` and `guesswho.apphost-*-minio-data`. To start from a clean slate, delete those volumes with `docker volume rm`.
 
 Only one AppHost can run at a time: the backend (5180) and dashboard (15180) use fixed ports. If the `backend` resource fails, open its **Console logs** in the dashboard.
+
+## Deploy (docker compose)
+
+The deployment runs three containers. Only the frontend publishes a port:
+
+| Service    | Image                                         | Network                     |
+|------------|-----------------------------------------------|-----------------------------|
+| `frontend` | nginx serving the Angular build; proxies `/api` | `app` (port `HTTP_PORT` → 8080) |
+| `backend`  | ASP.NET API on 8080, non-root                  | `app`, `data`               |
+| `db`       | PostgreSQL 18                                  | `data` (internal, no internet) |
+
+The backend is reachable only through the frontend's `/api` proxy. It still has outbound internet access for Wikipedia and the LLM provider. The database is on an internal network. Photos and knowledge texts go to an external S3-compatible bucket.
+
+```bash
+cp deploy/.env.example deploy/.env          # fill in passwords, S3 and the answer engine
+docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+Then open `http://<host>:8080` (or your `HTTP_PORT`).
+
+- **Configuration:** everything comes from `deploy/.env`; see `deploy/.env.example` for every setting. The compose file maps them to the backend's settings (`S3__*`, `AnswerEngine__*`, `Identity__Admin__*`, …). If S3 settings are missing, the backend stops at startup with a clear message.
+- **First start:** migrations run automatically, the admin account is created (when `ADMIN_PASSWORD` is set), and the bundled famous people are imported from Wikipedia (`SEED_CATALOG`). The import takes a minute or two.
+- **Data:** the volume `db-data` holds the database. `data-protection-keys` holds the keys of the sign-in and antiforgery cookies, so restarts do not sign anyone out.
+- **HTTPS:** nginx speaks plain HTTP. Put a TLS-terminating proxy or load balancer in front; nginx passes its `X-Forwarded-Proto` on, so cookies are marked `Secure`. Client IPs for rate limiting come from `X-Forwarded-For`.
+- **nginx:** sends a strict Content-Security-Policy and other security headers, caches hashed assets for a year and `index.html` never, and serves deep links like `/account/stats`.
+- **Without an external bucket**, e.g. to try it on one machine, add the local MinIO override (set `MINIO_ROOT_PASSWORD` in `deploy/.env`):
+
+  ```bash
+  docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local-s3.yml up -d --build
+  ```
 
 ## Game and answer engine
 

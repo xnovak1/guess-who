@@ -6,6 +6,7 @@ using GuessWho.Identity.Infrastructure;
 using GuessWho.SharedKernel;
 using GuessWho.SharedKernel.Infrastructure;
 using GuessWho.Statistics.Infrastructure;
+using Microsoft.AspNetCore.DataProtection;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +18,14 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IClock, SystemClock>();
+
+// The data protection keys encrypt the sign-in and antiforgery cookies. In a container they must outlive
+// restarts (DataProtection:KeysPath on a volume), or every restart signs everybody out.
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("GuessWho");
+if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+{
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+}
 
 // Authentication (the sign-in cookie) is set up by the Identity module.
 builder.Services.AddApiAntiforgery();

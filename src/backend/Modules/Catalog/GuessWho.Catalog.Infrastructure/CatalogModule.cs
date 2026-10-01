@@ -42,7 +42,8 @@ public static class CatalogModule
         services.AddScoped<IDailyPuzzleRepository, DailyPuzzleRepository>();
         services.AddHealthChecks().AddDbContextCheck<CatalogDbContext>("catalog-db");
 
-        // Object storage.
+        // Object storage. Missing settings stop the app at startup instead of failing the first upload.
+        services.AddOptions<S3Options>().ValidateOnStart();
         services.AddSingleton<IConfigureOptions<S3Options>, ConfigureS3Options>();
         services.AddSingleton<IValidateOptions<S3Options>, ValidateS3Options>();
         services.AddSingleton<IAmazonS3>(provider =>

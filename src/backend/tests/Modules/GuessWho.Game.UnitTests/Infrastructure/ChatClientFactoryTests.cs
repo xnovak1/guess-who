@@ -69,6 +69,17 @@ public class AnswerEngineOptionsValidationTests
         }).ShouldBeEmpty();
     }
 
+    [Fact]
+    public void BlankSettings_CountAsUnset()
+    {
+        var options = new AnswerEngineOptions { Provider = AnswerEngineProvider.Fake, Model = "", Endpoint = " ", ApiKey = "" };
+
+        options.Model.ShouldBeNull();
+        options.Endpoint.ShouldBeNull();
+        options.ApiKey.ShouldBeNull();
+        Validate(options).ShouldBeEmpty();
+    }
+
     [Theory]
     [InlineData("not a url")]
     [InlineData("ftp://example.com")]

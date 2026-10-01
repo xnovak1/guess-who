@@ -27,13 +27,15 @@ public sealed class AnswerEngineOptions
 
     public AnswerEngineProvider Provider { get; set; } = AnswerEngineProvider.Fake;
 
+    // Blank values count as unset: deployments pass every setting as an environment variable, often empty.
+
     /// <summary>Model (or deployment) identifier, as the provider names it.</summary>
-    public string? Model { get; set; }
+    public string? Model { get; set => field = Blank(value); }
 
     /// <summary>Base URL of the API; optional for OpenAI and Anthropic, defaults to localhost for Ollama.</summary>
-    public string? Endpoint { get; set; }
+    public string? Endpoint { get; set => field = Blank(value); }
 
-    public string? ApiKey { get; set; }
+    public string? ApiKey { get; set => field = Blank(value); }
 
     public double TimeoutSeconds { get; set; } = 30;
 
@@ -42,6 +44,8 @@ public sealed class AnswerEngineOptions
 
     /// <summary>Sampling temperature; sent only when set, since some models reject sampling parameters.</summary>
     public float? Temperature { get; set; }
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     /// <summary>Ask the provider for JSON matching a schema; turn off for providers that do not support it.</summary>
     public bool UseJsonSchema { get; set; } = true;
