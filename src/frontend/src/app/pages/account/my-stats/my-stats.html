@@ -1,0 +1,53 @@
+@if (stats(); as s) {
+  <dl class="cards">
+    @for (card of cards(); track card.label) {
+      <div class="card">
+        <dt class="card-label">{{ card.label }}</dt>
+        <dd class="card-value">{{ card.value }}</dd>
+      </div>
+    }
+  </dl>
+
+  <section class="block chart-block" aria-labelledby="distribution-title">
+    <h2 id="distribution-title" class="block-title">Questions to solve</h2>
+    @if (s.solved === 0) {
+      <p class="empty">Solve a day to see how many questions you usually need.</p>
+    } @else {
+      <ul class="bars">
+        @for (bar of bars(); track bar.label) {
+          <li class="bar" [class.top]="bar.top">
+            <span class="bar-label">{{ bar.label }}</span>
+            <span class="bar-track" aria-hidden="true">
+              <span class="bar-fill" [style.--fill]="bar.percent + '%'"></span>
+            </span>
+            <span class="bar-count">
+              {{ bar.count }}<span class="visually-hidden"> days</span>
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="block" aria-labelledby="days-title">
+    <h2 id="days-title" class="block-title">Last 14 days</h2>
+    <ol class="calendar">
+      @for (day of days(); track day.date) {
+        <li
+          [class]="'day ' + day.outcome.toLowerCase()"
+          [class.today]="day.today"
+          [attr.title]="day.label"
+          [attr.aria-label]="day.label"
+        ></li>
+      }
+    </ol>
+    <ul class="legend" aria-hidden="true">
+      <li><span class="swatch solved"></span>Solved</li>
+      <li><span class="swatch unsolved"></span>Not solved</li>
+      <li><span class="swatch none"></span>Not played</li>
+      <li><span class="swatch today"></span>Today</li>
+    </ul>
+  </section>
+} @else if (loading()) {
+  <p class="empty" aria-busy="true">Loading your stats…</p>
+}

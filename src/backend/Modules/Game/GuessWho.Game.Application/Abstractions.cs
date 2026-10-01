@@ -1,3 +1,4 @@
+using GuessWho.Game.Contracts;
 using GuessWho.Game.Domain;
 
 namespace GuessWho.Game.Application;
@@ -11,6 +12,8 @@ public interface IGameSessionRepository
     void Add(GameSession session);
 
     void Remove(GameSession session);
+
+    Task<IReadOnlyList<GameResultDto>> ExportResultsAsync(CancellationToken cancellationToken);
 }
 
 public interface IGameUnitOfWork

@@ -9,9 +9,11 @@ import {
   withState,
 } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
-import { EMPTY, catchError, exhaustMap, pipe, switchMap, tap } from 'rxjs';
+import { EMPTY, catchError, exhaustMap, forkJoin, pipe, switchMap, tap } from 'rxjs';
 import { AuthStore } from '@core/auth/auth.store';
 import { ApiError, toApiError } from '@core/http/api-error';
+import { StatsApi } from '@core/stats/stats-api';
+import { topPercent } from '@core/stats/stats.models';
 import { GameApi } from './game-api';
 import { GameState, MAX_QUESTION_LENGTH } from './game.models';
 
@@ -27,6 +29,14 @@ interface GameStoreState {
   readonly pendingQuestion: string | null;
   readonly askError: string | null;
   readonly revealOpen: boolean;
+  /** The signed-in player's numbers for the reveal; loaded once today is solved. */
+  readonly summary: SolvedSummary | null;
+}
+
+export interface SolvedSummary {
+  readonly streak: number;
+  /** "Top N%" among today's solvers; `null` when nobody else has solved it yet. */
+  readonly top: number | null;
 }
 
 const initialState: GameStoreState = {
@@ -37,6 +47,7 @@ const initialState: GameStoreState = {
   pendingQuestion: null,
   askError: null,
   revealOpen: false,
+  summary: null,
 };
 
 /** Today's game: loads the player's session, asks questions and tracks the reveal. */
@@ -57,73 +68,104 @@ export const GameStore = signalStore(
       }),
     };
   }),
-  withMethods((store, api = inject(GameApi)) => {
-    const load = rxMethod<void>(
-      pipe(
-        tap(() => patchState(store, { loadStatus: 'loading', loadError: null })),
-        switchMap(() =>
-          api.getToday().pipe(
-            tap((game) => patchState(store, { game, loadStatus: 'loaded' })),
-            catchError((error: unknown) => {
-              patchState(store, { loadStatus: 'error', loadError: toApiError(error) });
-              return EMPTY;
-            }),
+  withMethods(
+    (store, api = inject(GameApi), stats = inject(StatsApi), auth = inject(AuthStore)) => {
+      // Best effort: the reveal simply leaves the numbers out when they cannot be loaded.
+      const loadSummary = rxMethod<void>(
+        pipe(
+          switchMap(() =>
+            forkJoin([stats.getMine(), stats.compare('Today')]).pipe(
+              tap(([mine, today]) =>
+                patchState(store, {
+                  summary: {
+                    streak: mine.currentStreak,
+                    top: today.fasterThan === null ? null : topPercent(today.fasterThan),
+                  },
+                }),
+              ),
+              catchError(() => EMPTY),
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    const send = rxMethod<string>(
-      pipe(
-        exhaustMap((text) => {
-          patchState(store, { pendingQuestion: text, askError: null });
-          return api.ask(text).pipe(
-            tap(({ question, state }) =>
-              patchState(store, {
-                game: state,
-                draft: '',
-                pendingQuestion: null,
-                revealOpen: question.answer === 'Correct',
+      function afterSolved(): void {
+        if (store.solved() && auth.signedIn()) {
+          loadSummary();
+        }
+      }
+
+      const load = rxMethod<void>(
+        pipe(
+          tap(() => patchState(store, { loadStatus: 'loading', loadError: null, summary: null })),
+          switchMap(() =>
+            api.getToday().pipe(
+              tap((game) => {
+                patchState(store, { game, loadStatus: 'loaded' });
+                afterSolved();
+              }),
+              catchError((error: unknown) => {
+                patchState(store, { loadStatus: 'error', loadError: toApiError(error) });
+                return EMPTY;
               }),
             ),
-            catchError((error: unknown) => {
-              const apiError = toApiError(error);
-              patchState(store, { pendingQuestion: null, askError: apiError.message });
-              if (apiError.code === 'game.already_solved') {
-                // Solved in another tab: catch up with the server.
-                load();
-              }
-              return EMPTY;
-            }),
-          );
-        }),
-      ),
-    );
+          ),
+        ),
+      );
 
-    return {
-      load,
-      setDraft(draft: string): void {
-        patchState(store, { draft: draft.slice(0, MAX_QUESTION_LENGTH), askError: null });
-      },
-      ask(): void {
-        const text = store.draft().trim().replace(/\s+/g, ' ');
-        if (!store.canAsk()) {
-          return;
-        }
-        if (!text) {
-          patchState(store, { askError: 'Type a question first.' });
-          return;
-        }
-        send(text);
-      },
-      openReveal(): void {
-        patchState(store, { revealOpen: store.solved() });
-      },
-      closeReveal(): void {
-        patchState(store, { revealOpen: false });
-      },
-    };
-  }),
+      const send = rxMethod<string>(
+        pipe(
+          exhaustMap((text) => {
+            patchState(store, { pendingQuestion: text, askError: null });
+            return api.ask(text).pipe(
+              tap(({ question, state }) => {
+                patchState(store, {
+                  game: state,
+                  draft: '',
+                  pendingQuestion: null,
+                  revealOpen: question.answer === 'Correct',
+                });
+                afterSolved();
+              }),
+              catchError((error: unknown) => {
+                const apiError = toApiError(error);
+                patchState(store, { pendingQuestion: null, askError: apiError.message });
+                if (apiError.code === 'game.already_solved') {
+                  // Solved in another tab: catch up with the server.
+                  load();
+                }
+                return EMPTY;
+              }),
+            );
+          }),
+        ),
+      );
+
+      return {
+        load,
+        setDraft(draft: string): void {
+          patchState(store, { draft: draft.slice(0, MAX_QUESTION_LENGTH), askError: null });
+        },
+        ask(): void {
+          const text = store.draft().trim().replace(/\s+/g, ' ');
+          if (!store.canAsk()) {
+            return;
+          }
+          if (!text) {
+            patchState(store, { askError: 'Type a question first.' });
+            return;
+          }
+          send(text);
+        },
+        openReveal(): void {
+          patchState(store, { revealOpen: store.solved() });
+        },
+        closeReveal(): void {
+          patchState(store, { revealOpen: false });
+        },
+      };
+    },
+  ),
   withHooks({
     onInit(store) {
       store.load();

@@ -1,0 +1,38 @@
+<div class="account">
+  <nav class="topbar" aria-label="Account">
+    <a class="topbar-link" routerLink="/">← Game</a>
+    <span class="topbar-user">{{ '@' + auth.user()?.username }}</span>
+    <a class="topbar-link" routerLink="/account/profile">Settings</a>
+  </nav>
+
+  <nav class="sidebar" aria-label="Account">
+    <span class="sidebar-user">{{ '@' + auth.user()?.username }}</span>
+    <a
+      class="nav-item"
+      routerLink="/account/stats"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      [routerLinkActiveOptions]="{ exact: false }"
+      >Statistics</a
+    >
+    <a
+      class="nav-item"
+      routerLink="/account/profile"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      >Profile</a
+    >
+    <a
+      class="nav-item"
+      routerLink="/account/password"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      >Change password</a
+    >
+    <button class="nav-item" type="button" (click)="logout()">Log out</button>
+  </nav>
+
+  <div class="page">
+    <router-outlet />
+  </div>
+</div>

@@ -1,4 +1,5 @@
 using GuessWho.Game.Application;
+using GuessWho.Game.Contracts;
 using GuessWho.Game.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
@@ -73,6 +74,12 @@ internal sealed class GameSessionRepository(GameDbContext db) : IGameSessionRepo
     public void Add(GameSession session) => db.Sessions.Add(session);
 
     public void Remove(GameSession session) => db.Sessions.Remove(session);
+
+    public async Task<IReadOnlyList<GameResultDto>> ExportResultsAsync(CancellationToken cancellationToken) =>
+        await db.Sessions
+            .AsNoTracking()
+            .Select(s => new GameResultDto(s.PlayerId, s.PuzzleDate, s.Status == GameStatus.Solved, s.Questions.Count))
+            .ToListAsync(cancellationToken);
 }
 
 /// <summary>Lets <c>dotnet ef</c> create migrations without starting the application.</summary>

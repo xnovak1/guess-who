@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Modal } from '@shared/ui/modal/modal';
+import { SolvedSummary } from '../data/game.store';
 import { GameState } from '../data/game.models';
 import { ShareResult, buildShareText, shareText } from '../data/share';
 
 /** Celebration shown after the correct guess: the face, the name and the day's numbers. */
 @Component({
   selector: 'app-reveal-modal',
-  imports: [Modal],
+  imports: [Modal, RouterLink],
   templateUrl: './reveal-modal.html',
   styleUrl: './reveal-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -16,6 +18,8 @@ export class RevealModal {
   readonly open = input(false);
   /** Anonymous players are invited to sign up, which keeps today's result. */
   readonly signedIn = input(false);
+  /** Streak and today's standing of a signed-in player, when known. */
+  readonly summary = input<SolvedSummary | null>(null);
   readonly closed = output<void>();
   readonly signUp = output<void>();
 

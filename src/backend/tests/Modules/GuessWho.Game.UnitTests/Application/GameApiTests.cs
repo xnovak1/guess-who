@@ -1,6 +1,9 @@
 using GuessWho.Game.Application;
+using GuessWho.Game.Contracts;
 using GuessWho.Game.Domain;
+using GuessWho.Statistics.Contracts;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 
 namespace GuessWho.Game.UnitTests.Application;
 
@@ -17,7 +20,13 @@ public class GameApiTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private GameApi Api => new(_sessions, _sessions, NullLogger<GameApi>.Instance);
+    private readonly IStatisticsApi _statistics = Substitute.For<IStatisticsApi>();
+
+    private GameApi Api => new(
+        _sessions,
+        _sessions,
+        new StatisticsReporter(_statistics, NullLogger<StatisticsReporter>.Instance),
+        NullLogger<GameApi>.Instance);
 
     private GameSession Play(Guid player, DateOnly date, int questions, bool solve = false)
     {
@@ -48,6 +57,29 @@ public class GameApiTests
         today.PlayerId.ShouldBe(_user);
         yesterday.PlayerId.ShouldBe(_user);
         _sessions.SaveCount.ShouldBe(1);
+        await _statistics.Received(1).MergePlayerAsync(
+            _anonymous,
+            _user,
+            Arg.Is<IReadOnlyList<PlayerResultDto>>(r => r.SequenceEqual(new[]
+            {
+                new PlayerResultDto(_user, Today, false, 3),
+                new PlayerResultDto(_user, Yesterday, true, 2),
+            })),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Export_ListsEveryGame()
+    {
+        Play(_anonymous, Today, 2);
+        Play(_user, Yesterday, 0, solve: true);
+
+        var results = await Api.ExportResultsAsync(Ct);
+
+        results.ShouldBe([
+            new GameResultDto(_anonymous, Today, false, 2),
+            new GameResultDto(_user, Yesterday, true, 1),
+        ], ignoreOrder: true);
     }
 
     [Fact]
@@ -103,5 +135,6 @@ public class GameApiTests
         _sessions.FailNextSave = true;
 
         (await Api.MergePlayerAsync(_anonymous, _user, Ct)).ShouldBe(0);
+        await _statistics.DidNotReceiveWithAnyArgs().MergePlayerAsync(default, default, default!, Arg.Any<CancellationToken>());
     }
 }

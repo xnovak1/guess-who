@@ -16,11 +16,25 @@
             <dt class="label">{{ questionCount() === 1 ? 'question' : 'questions' }}</dt>
             <dd class="value">{{ questionCount() }}</dd>
           </div>
+          @if (summary(); as numbers) {
+            <div class="stat">
+              <dt class="label">day streak</dt>
+              <dd class="value">{{ numbers.streak }}</dd>
+            </div>
+            @if (numbers.top !== null) {
+              <div class="stat">
+                <dt class="label">today</dt>
+                <dd class="value">Top {{ numbers.top }}%</dd>
+              </div>
+            }
+          }
         </dl>
 
         <div class="actions">
           <button class="share" type="button" (click)="share()">Share</button>
-          @if (!signedIn()) {
+          @if (signedIn()) {
+            <a class="ghost" routerLink="/account/stats" (click)="close()">See stats</a>
+          } @else {
             <button class="ghost" type="button" (click)="signUp.emit()">Sign up</button>
           }
         </div>

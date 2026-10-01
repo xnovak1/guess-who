@@ -132,6 +132,19 @@ The backend applies migrations on startup; turn this off with `Database:MigrateO
 - CSRF: every state-changing `/api` request must echo the `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header. Angular does this automatically, and the SPA refetches a stale token once and retries.
 - Administrator: on startup, the backend creates `Identity:Admin:Username` (default `admin`) with `Identity:Admin:Password` when a password is configured. Under Aspire, the password is generated once and stored in the AppHost user-secrets as `Parameters:admin-password`. You can also find it in the dashboard under the backend's parameters.
 
+## Statistics
+
+- After every answered question, the Game module reports the player's day to the Statistics module: date, solved or not, and number of questions. The report is an idempotent upsert (`statistics.player_daily_results`), so a lost report is corrected by the next question. When an anonymous player signs in, their days move to the account together with their games. If the statistics are empty on startup but games exist, they are rebuilt from the games once.
+- Endpoints (signed in only):
+
+| Method & path | Purpose |
+|---|---|
+| `GET /api/stats/me` | Played, solved %, current and best streak, average questions, questions-to-solve buckets (1–5, 6–10, 11–20, 21+), the last 14 days |
+| `GET /api/stats/compare?period=today\|week\|all` | "Faster than X% of players", plus a top-10 leaderboard by average questions on solved days, with your own row |
+
+- A streak counts consecutive solved days; today stays open until it is over. The percentile compares you with every player who solved in the period, anonymous players included. The leaderboard lists registered players only, with shared ranks for equal scores.
+- In the app, signed-in players reach these pages from the account menu (`/account/stats`), alongside Profile and Change password.
+
 ## Tests
 
 Backend (unit, architecture, and integration tests; the integration tests start PostgreSQL and MinIO containers, so Docker must be running):

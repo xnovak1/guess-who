@@ -38,7 +38,8 @@
 
       @if (store.solved()) {
         @if (auth.signedIn()) {
-          <button class="secondary" type="button" (click)="store.openReveal()">
+          <a class="secondary" routerLink="/account/stats">See your stats</a>
+          <button class="text-link" type="button" (click)="store.openReveal()">
             See today's result
           </button>
         } @else {
@@ -77,6 +78,7 @@
         [game]="game"
         [open]="store.revealOpen()"
         [signedIn]="auth.signedIn()"
+        [summary]="store.summary()"
         (closed)="store.closeReveal()"
         (signUp)="signUp()"
       />
