@@ -24,6 +24,14 @@ public static class PlayerIdentity
             return userId;
         }
 
+        return context.GetAnonymousPlayerId();
+    }
+
+    /// <summary>The anonymous player id of the request (ignoring any signed-in user), if there is one.</summary>
+    public static Guid? GetAnonymousPlayerId(this HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
         if (context.Items.TryGetValue(NewPlayerIdKey, out var issued))
         {
             return (Guid)issued!;
@@ -33,6 +41,15 @@ public static class PlayerIdentity
                && anonymousId != Guid.Empty
             ? anonymousId
             : null;
+    }
+
+    /// <summary>Drops the anonymous player cookie, once its games have moved to a signed-in user.</summary>
+    public static void ForgetAnonymousPlayer(this HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        context.Items.Remove(NewPlayerIdKey);
+        context.Response.Cookies.Delete(CookieName, new CookieOptions { Path = "/" });
     }
 
     /// <summary>The player of the request; issues an anonymous player cookie when there is none yet.</summary>

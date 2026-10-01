@@ -60,6 +60,24 @@
   background: var(--color-surface-active);
 }
 
+.text-link {
+  align-self: center;
+  min-height: var(--hit-target);
+  margin-top: -12px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.text-link:hover {
+  color: var(--color-text);
+}
+
 .hint {
   margin: -12px 0 0;
   font-family: var(--font-mono);

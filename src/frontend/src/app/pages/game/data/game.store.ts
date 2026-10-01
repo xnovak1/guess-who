@@ -1,4 +1,5 @@
 import { computed, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   patchState,
   signalStore,
@@ -9,6 +10,7 @@ import {
 } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { EMPTY, catchError, exhaustMap, pipe, switchMap, tap } from 'rxjs';
+import { AuthStore } from '@core/auth/auth.store';
 import { ApiError, toApiError } from '@core/http/api-error';
 import { GameApi } from './game-api';
 import { GameState, MAX_QUESTION_LENGTH } from './game.models';
@@ -125,6 +127,13 @@ export const GameStore = signalStore(
   withHooks({
     onInit(store) {
       store.load();
+      // Signing in moves the anonymous game to the account (or picks the account's): show that one.
+      inject(AuthStore)
+        .sessionChanged$.pipe(takeUntilDestroyed())
+        .subscribe(() => {
+          store.closeReveal();
+          store.load();
+        });
     },
   }),
 );

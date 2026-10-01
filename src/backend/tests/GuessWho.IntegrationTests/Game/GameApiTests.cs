@@ -193,7 +193,7 @@ public sealed class GameApiTests(ApiFactory factory) : IAsyncLifetime
     {
         await using var strict = factory.WithWebHostBuilder(builder =>
             builder.UseSetting("RateLimiting:QuestionsPerMinute", "2"));
-        using var player = strict.CreateClient();
+        using var player = ApiFactory.CreateClientFor(strict);
 
         (await AskAsync(player, "Question one?")).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await AskAsync(player, "Question two?")).StatusCode.ShouldBe(HttpStatusCode.OK);

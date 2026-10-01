@@ -37,9 +37,16 @@
       </div>
 
       @if (store.solved()) {
-        <button class="secondary" type="button" (click)="store.openReveal()">
-          See today's result
-        </button>
+        @if (auth.signedIn()) {
+          <button class="secondary" type="button" (click)="store.openReveal()">
+            See today's result
+          </button>
+        } @else {
+          <button class="secondary" type="button" (click)="signUp()">Sign up to track stats</button>
+          <button class="text-link" type="button" (click)="store.openReveal()">
+            See today's result
+          </button>
+        }
       } @else if (store.questionsLeft() === 0) {
         <p class="caption">You've used all of today's questions. Come back tomorrow!</p>
       } @else {
@@ -66,7 +73,13 @@
     </section>
 
     @if (store.game(); as game) {
-      <app-reveal-modal [game]="game" [open]="store.revealOpen()" (closed)="store.closeReveal()" />
+      <app-reveal-modal
+        [game]="game"
+        [open]="store.revealOpen()"
+        [signedIn]="auth.signedIn()"
+        (closed)="store.closeReveal()"
+        (signUp)="signUp()"
+      />
     }
   }
 }

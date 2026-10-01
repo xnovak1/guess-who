@@ -45,6 +45,44 @@
   }
 }
 
+.handle {
+  display: none;
+}
+
+/* Bottom sheet on phones. */
+@media (max-width: 767px) {
+  .modal.sheet {
+    padding: 0;
+  }
+
+  .modal.sheet[open] {
+    place-items: end stretch;
+  }
+
+  .sheet .panel {
+    max-width: none;
+    border-width: 1px 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation-name: slide-up;
+  }
+
+  .sheet .handle {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 12px auto 0;
+    border-radius: 2px;
+    background: var(--color-bar-neutral);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .panel {
     animation: none;

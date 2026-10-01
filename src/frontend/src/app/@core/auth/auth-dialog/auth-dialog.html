@@ -1,0 +1,99 @@
+<app-modal
+  variant="sheet"
+  labelledBy="auth-title"
+  [open]="auth.dialog() !== null"
+  (closed)="close()"
+>
+  <form class="form" novalidate (submit)="submit($event)">
+    <div class="top">
+      <div class="heading">
+        <h2 id="auth-title" class="title">{{ signup() ? 'Create account' : 'Log in' }}</h2>
+        <p class="lead">
+          {{
+            signup()
+              ? 'Keep today’s result, track streaks, compare with others.'
+              : 'Welcome back. Your games today carry over.'
+          }}
+        </p>
+      </div>
+      <button class="close" type="button" aria-label="Close" (click)="close()">×</button>
+    </div>
+
+    <label class="field">
+      Username
+      <input
+        name="username"
+        autocomplete="username"
+        autocapitalize="none"
+        spellcheck="false"
+        maxlength="20"
+        [value]="username()"
+        [attr.aria-invalid]="usernameError() ? true : null"
+        [attr.aria-describedby]="usernameError() ? 'username-error' : null"
+        (input)="username.set(value($event))"
+      />
+      @if (usernameError(); as message) {
+        <span id="username-error" class="field-error">{{ message }}</span>
+      }
+    </label>
+
+    <label class="field">
+      Password
+      <input
+        name="password"
+        type="password"
+        maxlength="128"
+        [attr.autocomplete]="signup() ? 'new-password' : 'current-password'"
+        [value]="password()"
+        [attr.aria-invalid]="passwordError() ? true : null"
+        [attr.aria-describedby]="passwordError() ? 'password-error' : null"
+        (input)="password.set(value($event))"
+      />
+      @if (passwordError(); as message) {
+        <span id="password-error" class="field-error">{{ message }}</span>
+      }
+    </label>
+
+    @if (signup()) {
+      <label class="field">
+        Repeat password
+        <input
+          name="repeat"
+          type="password"
+          autocomplete="new-password"
+          maxlength="128"
+          [value]="repeat()"
+          [attr.aria-invalid]="repeatError() ? true : null"
+          [attr.aria-describedby]="repeatError() ? 'repeat-error' : null"
+          (input)="repeat.set(value($event))"
+        />
+        @if (repeatError(); as message) {
+          <span id="repeat-error" class="field-error">{{ message }}</span>
+        }
+      </label>
+    }
+
+    @if (auth.error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+
+    <button
+      class="submit"
+      type="submit"
+      [disabled]="auth.pending()"
+      [attr.aria-busy]="auth.pending()"
+    >
+      {{ signup() ? 'Sign up' : 'Log in' }}
+    </button>
+
+    <p class="switch">
+      @if (signup()) {
+        Have an account?
+        <button class="link" type="button" (click)="switchTo('login')">Log in</button>
+      } @else {
+        New here?
+        <button class="link" type="button" (click)="switchTo('signup')">Create account</button>
+      }
+    </p>
+  </form>
+</app-modal>

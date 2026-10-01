@@ -23,6 +23,8 @@ export class Modal {
   readonly open = input(false);
   /** Id of the element that names the dialog. */
   readonly labelledBy = input<string | null>(null);
+  /** `sheet` slides up from the bottom on phones; both are centered dialogs on wider screens. */
+  readonly variant = input<'dialog' | 'sheet'>('dialog');
   readonly closed = output<void>();
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');

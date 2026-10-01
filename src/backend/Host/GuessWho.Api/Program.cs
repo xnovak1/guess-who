@@ -6,7 +6,6 @@ using GuessWho.Identity.Infrastructure;
 using GuessWho.SharedKernel;
 using GuessWho.SharedKernel.Infrastructure;
 using GuessWho.Statistics.Infrastructure;
-using Microsoft.AspNetCore.Authentication.Cookies;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,40 +18,18 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IClock, SystemClock>();
 
-// Cookie authentication; the Identity module takes over sign-in in a later milestone.
-// API clients get 401/403 instead of redirects to a login page.
-builder.Services
-    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
-    {
-        options.Events.OnRedirectToLogin = context =>
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return Task.CompletedTask;
-        };
-        options.Events.OnRedirectToAccessDenied = context =>
-        {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            return Task.CompletedTask;
-        };
-    });
+// Authentication (the sign-in cookie) is set up by the Identity module.
+builder.Services.AddApiAntiforgery();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.Admin, policy => policy.RequireRole(Roles.Admin));
 
-// Questions may call a paid LLM API, so each client IP gets a budget per minute (RateLimiting:QuestionsPerMinute).
+// Per client IP budgets per minute: questions may call a paid LLM API (RateLimiting:QuestionsPerMinute),
+// and sign-in attempts are capped against password guessing (RateLimiting:AuthAttemptsPerMinute).
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy(RateLimitPolicies.GameQuestions, context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>()
-                    .GetValue("RateLimiting:QuestionsPerMinute", 30),
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0,
-            }));
+    options.AddPolicy(RateLimitPolicies.GameQuestions, context => PerIpPerMinute(context, "RateLimiting:QuestionsPerMinute", 30));
+    options.AddPolicy(RateLimitPolicies.Auth, context => PerIpPerMinute(context, "RateLimiting:AuthAttemptsPerMinute", 10));
 });
 
 builder.Services
@@ -66,6 +43,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
+app.UseApiAntiforgery();
 app.UseAuthorization();
 app.UseRateLimiter();
 
@@ -81,6 +59,16 @@ app.MapIdentityEndpoints();
 app.MapStatisticsEndpoints();
 
 app.Run();
+
+static RateLimitPartition<string> PerIpPerMinute(HttpContext context, string setting, int defaultLimit) =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>().GetValue(setting, defaultLimit),
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+        });
 
 /// <summary>Entry point, exposed for integration tests.</summary>
 public partial class Program;

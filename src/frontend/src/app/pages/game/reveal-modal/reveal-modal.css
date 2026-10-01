@@ -116,6 +116,18 @@ app-modal {
   cursor: pointer;
 }
 
+.ghost {
+  flex: 1;
+  height: var(--control-height);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+
 .feedback {
   margin: -4px 0 0;
   min-height: 1em;
@@ -187,7 +199,8 @@ app-modal {
     margin-top: auto;
   }
 
-  .share {
+  .share,
+  .ghost {
     height: var(--hit-target);
     font-size: var(--text-label);
   }

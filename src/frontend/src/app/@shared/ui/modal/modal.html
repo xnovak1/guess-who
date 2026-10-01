@@ -1,11 +1,15 @@
 <dialog
   #dialog
   class="modal"
+  [class.sheet]="variant() === 'sheet'"
   [attr.aria-labelledby]="labelledBy()"
   (cancel)="onCancel($event)"
   (click)="onClick($event)"
 >
   <div class="panel">
+    @if (variant() === 'sheet') {
+      <span class="handle" aria-hidden="true"></span>
+    }
     <ng-content />
   </div>
 </dialog>

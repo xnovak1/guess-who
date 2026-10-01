@@ -1,4 +1,5 @@
 using GuessWho.Game.Application;
+using GuessWho.Game.Contracts;
 using GuessWho.Game.Infrastructure.AnswerEngines;
 using GuessWho.Game.Infrastructure.Endpoints;
 using GuessWho.Game.Infrastructure.Persistence;
@@ -30,6 +31,7 @@ public static class GameModule
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.AddScoped<GameService>();
+        services.AddScoped<IGameApi, GameApi>();
 
         services.AddDbContext<GameDbContext>((provider, options) => ConfigureDbContext(
             options,

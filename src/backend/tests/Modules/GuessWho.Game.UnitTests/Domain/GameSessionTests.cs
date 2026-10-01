@@ -100,4 +100,34 @@ public class GameSessionTests
         session.EnsureCanAsk().Error.ShouldBe(GameErrors.QuestionLimitReached);
         session.Ask("One more?", Answer.No, Now).Error.ShouldBe(GameErrors.QuestionLimitReached);
     }
+
+    [Fact]
+    public void TransferTo_ChangesThePlayer()
+    {
+        var session = NewSession();
+        var user = Guid.NewGuid();
+
+        session.TransferTo(user);
+
+        session.PlayerId.ShouldBe(user);
+        Should.Throw<ArgumentException>(() => session.TransferTo(Guid.Empty));
+    }
+
+    [Fact]
+    public void IsFurtherThan_PrefersSolvedThenMoreQuestions()
+    {
+        var solved = NewSession();
+        solved.Ask("Marie Curie", Answer.Correct, Now);
+        var longer = NewSession();
+        longer.Ask("Alive?", Answer.No, Now);
+        longer.Ask("Scientist?", Answer.Yes, Now);
+        var shorter = NewSession();
+        shorter.Ask("Alive?", Answer.No, Now);
+
+        solved.IsFurtherThan(longer).ShouldBeTrue();
+        longer.IsFurtherThan(solved).ShouldBeFalse();
+        longer.IsFurtherThan(shorter).ShouldBeTrue();
+        shorter.IsFurtherThan(longer).ShouldBeFalse();
+        shorter.IsFurtherThan(shorter).ShouldBeFalse();
+    }
 }

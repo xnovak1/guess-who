@@ -92,4 +92,31 @@ public class PlayerIdentityTests
 
         context.GetOrCreatePlayerId().ShouldBe(context.GetOrCreatePlayerId());
     }
+
+    [Fact]
+    public void AnonymousPlayerId_IsReadEvenForASignedInUser()
+    {
+        var anonymous = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        var context = new DefaultHttpContext();
+        context.Request.Headers.Cookie = $"{PlayerIdentity.CookieName}={anonymous:N}";
+        context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user.ToString())], "cookie"));
+
+        context.GetPlayerId().ShouldBe(user);
+        context.GetAnonymousPlayerId().ShouldBe(anonymous);
+    }
+
+    [Fact]
+    public void ForgetAnonymousPlayer_ExpiresTheCookie()
+    {
+        var context = new DefaultHttpContext();
+        context.GetOrCreatePlayerId();
+        context.Response.Headers.Remove("Set-Cookie");
+
+        context.ForgetAnonymousPlayer();
+
+        context.GetAnonymousPlayerId().ShouldBeNull();
+        SetCookie(context).ShouldStartWith($"{PlayerIdentity.CookieName}=;");
+        SetCookie(context).ShouldContain("expires=Thu, 01 Jan 1970", Case.Insensitive);
+    }
 }

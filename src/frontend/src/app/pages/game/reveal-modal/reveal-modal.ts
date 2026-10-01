@@ -14,7 +14,10 @@ import { ShareResult, buildShareText, shareText } from '../data/share';
 export class RevealModal {
   readonly game = input.required<GameState>();
   readonly open = input(false);
+  /** Anonymous players are invited to sign up, which keeps today's result. */
+  readonly signedIn = input(false);
   readonly closed = output<void>();
+  readonly signUp = output<void>();
 
   protected readonly solution = computed(() => this.game().solution);
   protected readonly questionCount = computed(() => this.game().questions.length);

@@ -6,7 +6,11 @@ public interface IGameSessionRepository
 {
     Task<GameSession?> GetAsync(Guid playerId, DateOnly date, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<GameSession>> ListByPlayerAsync(Guid playerId, CancellationToken cancellationToken);
+
     void Add(GameSession session);
+
+    void Remove(GameSession session);
 }
 
 public interface IGameUnitOfWork
