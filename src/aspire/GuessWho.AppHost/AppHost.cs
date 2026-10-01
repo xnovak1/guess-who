@@ -25,6 +25,22 @@ var backend = builder.AddProject<Projects.GuessWho_Api>("backend")
     .WaitFor(minio)
     .WithHttpHealthCheck("/health");
 
+// Answer engine (LLM) settings come from the AppHost configuration, e.g. user-secrets:
+//   AnswerEngine:Provider / Model / Endpoint, and the key as Parameters:answer-engine-api-key.
+// Without them the backend uses its keyword-matching fake engine.
+foreach (var setting in builder.Configuration.GetSection("AnswerEngine").GetChildren())
+{
+    if (setting.Value is not null && setting.Key != "ApiKey")
+    {
+        backend.WithEnvironment($"AnswerEngine__{setting.Key}", setting.Value);
+    }
+}
+
+if (!string.IsNullOrEmpty(builder.Configuration["Parameters:answer-engine-api-key"]))
+{
+    backend.WithEnvironment("AnswerEngine__ApiKey", builder.AddParameter("answer-engine-api-key", secret: true));
+}
+
 // Angular dev server. It is the only resource meant to be reached from outside; it proxies /api to the backend.
 builder.AddJavaScriptApp("frontend", "../../frontend", "start")
     .WithReference(backend)

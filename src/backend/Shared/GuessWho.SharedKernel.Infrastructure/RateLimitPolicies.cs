@@ -1,0 +1,8 @@
+namespace GuessWho.SharedKernel.Infrastructure;
+
+/// <summary>Rate limiting policies defined by the host and applied by module endpoints.</summary>
+public static class RateLimitPolicies
+{
+    /// <summary>Questions to the answer engine, which may call a paid LLM API.</summary>
+    public const string GameQuestions = "game-questions";
+}

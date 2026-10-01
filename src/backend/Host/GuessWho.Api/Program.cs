@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using GuessWho.Catalog.Infrastructure;
 using GuessWho.Game.Infrastructure;
 using GuessWho.Identity.Infrastructure;
@@ -38,6 +39,22 @@ builder.Services
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.Admin, policy => policy.RequireRole(Roles.Admin));
 
+// Questions may call a paid LLM API, so each client IP gets a budget per minute (RateLimiting:QuestionsPerMinute).
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(RateLimitPolicies.GameQuestions, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>()
+                    .GetValue("RateLimiting:QuestionsPerMinute", 30),
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+});
+
 builder.Services
     .AddCatalogModule(builder.Configuration)
     .AddGameModule(builder.Configuration)
@@ -50,6 +67,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {

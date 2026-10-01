@@ -1,0 +1,96 @@
+using Microsoft.Extensions.Options;
+
+namespace GuessWho.Game.Infrastructure.AnswerEngines;
+
+public enum AnswerEngineProvider
+{
+    /// <summary>Keyword matching without any model; for tests and running without an API key.</summary>
+    Fake,
+
+    /// <summary>
+    /// Any OpenAI-compatible chat completions API: OpenAI, Azure OpenAI (<c>/openai/v1</c>), OpenRouter,
+    /// Groq, Mistral, vLLM, LM Studio and others. Set <see cref="AnswerEngineOptions.Endpoint"/> for non-OpenAI hosts.
+    /// </summary>
+    OpenAICompatible,
+
+    /// <summary>Anthropic Claude through the official Anthropic SDK.</summary>
+    Anthropic,
+
+    /// <summary>A local or remote Ollama server.</summary>
+    Ollama,
+}
+
+/// <summary>Which LLM answers the questions. Bound from the <c>AnswerEngine</c> configuration section.</summary>
+public sealed class AnswerEngineOptions
+{
+    public const string SectionName = "AnswerEngine";
+
+    public AnswerEngineProvider Provider { get; set; } = AnswerEngineProvider.Fake;
+
+    /// <summary>Model (or deployment) identifier, as the provider names it.</summary>
+    public string? Model { get; set; }
+
+    /// <summary>Base URL of the API; optional for OpenAI and Anthropic, defaults to localhost for Ollama.</summary>
+    public string? Endpoint { get; set; }
+
+    public string? ApiKey { get; set; }
+
+    public double TimeoutSeconds { get; set; } = 30;
+
+    /// <summary>Upper bound of generated tokens. Leave room for models that think before answering.</summary>
+    public int MaxOutputTokens { get; set; } = 2048;
+
+    /// <summary>Sampling temperature; sent only when set, since some models reject sampling parameters.</summary>
+    public float? Temperature { get; set; }
+
+    /// <summary>Ask the provider for JSON matching a schema; turn off for providers that do not support it.</summary>
+    public bool UseJsonSchema { get; set; } = true;
+}
+
+internal sealed class ValidateAnswerEngineOptions : IValidateOptions<AnswerEngineOptions>
+{
+    public ValidateOptionsResult Validate(string? name, AnswerEngineOptions options)
+    {
+        var failures = new List<string>();
+
+        if (options.TimeoutSeconds <= 0)
+        {
+            failures.Add("AnswerEngine:TimeoutSeconds must be positive.");
+        }
+
+        if (options.MaxOutputTokens <= 0)
+        {
+            failures.Add("AnswerEngine:MaxOutputTokens must be positive.");
+        }
+
+        if (options.Provider == AnswerEngineProvider.Fake)
+        {
+            return Result(failures);
+        }
+
+        if (string.IsNullOrWhiteSpace(options.Model))
+        {
+            failures.Add($"AnswerEngine:Model is required for provider {options.Provider}.");
+        }
+
+        if (options.Endpoint is not null
+            && !(Uri.TryCreate(options.Endpoint, UriKind.Absolute, out var endpoint)
+                 && (endpoint.Scheme == Uri.UriSchemeHttp || endpoint.Scheme == Uri.UriSchemeHttps)))
+        {
+            failures.Add("AnswerEngine:Endpoint must be an absolute http(s) URL.");
+        }
+
+        // Hosted APIs need a key; self-hosted OpenAI-compatible servers (custom endpoint) and Ollama may not.
+        var needsKey = options.Provider == AnswerEngineProvider.Anthropic
+                       || (options.Provider == AnswerEngineProvider.OpenAICompatible && options.Endpoint is null);
+        if (needsKey && string.IsNullOrWhiteSpace(options.ApiKey))
+        {
+            failures.Add($"AnswerEngine:ApiKey is required for provider {options.Provider}.");
+        }
+
+        return Result(failures);
+    }
+
+    private static ValidateOptionsResult Result(List<string> failures) =>
+        failures.Count > 0 ? ValidateOptionsResult.Fail(failures) : ValidateOptionsResult.Success;
+}
