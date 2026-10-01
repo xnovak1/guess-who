@@ -30,6 +30,11 @@ select {
   color: inherit;
 }
 
+:root:has(dialog[open]) {
+  /* Keep the page behind an open modal from scrolling. */
+  overflow: hidden;
+}
+
 :focus-visible {
   outline: 2px solid var(--color-border-focus);
   outline-offset: 2px;

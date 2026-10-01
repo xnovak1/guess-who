@@ -1,0 +1,31 @@
+<form class="form" (submit)="onSubmit($event)" novalidate>
+  <label class="visually-hidden" for="question">Your yes/no question</label>
+  <input
+    #field
+    id="question"
+    class="field"
+    type="text"
+    name="question"
+    autocomplete="off"
+    enterkeyhint="send"
+    [attr.maxlength]="maxLength"
+    [placeholder]="placeholder()"
+    [value]="value()"
+    [disabled]="disabled()"
+    [readOnly]="pending()"
+    [attr.aria-invalid]="error() ? true : null"
+    [attr.aria-describedby]="error() ? 'question-error' : null"
+    (input)="onInput($event)"
+  />
+  <button
+    class="ask"
+    type="submit"
+    [disabled]="disabled() || pending()"
+    [attr.aria-busy]="pending()"
+  >
+    Ask
+  </button>
+</form>
+@if (error(); as message) {
+  <p id="question-error" class="error" role="alert">{{ message }}</p>
+}

@@ -64,6 +64,7 @@ Only one AppHost can run at a time: the backend (5180) and dashboard (15180) use
   - output that mentions the person's name is discarded (*I don't know*);
   - engine errors and timeouts become *I don't know*.
 - Limits: 100 questions per day, 200 characters per question, and `RateLimiting:QuestionsPerMinute` (30) questions per minute per client IP.
+- The game page (`src/frontend/src/app/pages/game`) keeps its state in an NgRx `GameStore`. A correct guess opens the reveal dialog and switches the page to the solved state. **Share** copies a spoiler-free summary (one coloured square per answer), or opens the native share sheet where one exists.
 
 The LLM provider is configuration only (`AnswerEngine` section):
 

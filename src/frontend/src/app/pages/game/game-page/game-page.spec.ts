@@ -1,12 +1,183 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { gameState } from '../data/game.testing';
 import { GamePage } from './game-page';
 
 describe('GamePage', () => {
-  it('shows the hidden avatar', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  async function render(state = gameState()) {
     const fixture = TestBed.createComponent(GamePage);
     fixture.detectChanges();
+    http.expectOne('/api/game/today').flush(state);
+    await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
+    return { fixture, element };
+  }
+
+  function type(element: HTMLElement, text: string) {
+    const input = element.querySelector<HTMLInputElement>('app-question-input input')!;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  function submit(element: HTMLElement) {
+    element
+      .querySelector('app-question-input form')!
+      .dispatchEvent(new Event('submit', { cancelable: true }));
+  }
+
+  function rows(element: HTMLElement) {
+    return [...element.querySelectorAll('app-question-history li')].map((li) => [
+      li.querySelector('.text')?.textContent?.trim(),
+      li.querySelector('app-answer-badge')?.textContent?.trim(),
+    ]);
+  }
+
+  it('shows the hidden person, the question input and the history, newest first', async () => {
+    const { element } = await render(
+      gameState([
+        ['Is this person alive?', 'Yes'],
+        ['Born before 1970?', 'DontKnow'],
+        ['Are they an actor?', 'Yes'],
+        ['Is it Einstein?', 'No'],
+      ]),
+    );
 
     expect(element.querySelector('app-avatar .mystery')).not.toBeNull();
+    expect(element.querySelector('h1')?.textContent).toContain('Ask yes/no questions');
+    expect(element.querySelector('app-question-input input')).not.toBeNull();
+    expect(element.querySelector('app-question-history .count')?.textContent?.trim()).toBe(
+      '4 questions',
+    );
+    expect(rows(element)).toEqual([
+      ['Is it Einstein?', 'No'],
+      ['Are they an actor?', 'Yes'],
+      ['Born before 1970?', "Don't know"],
+      ['Is this person alive?', 'Yes'],
+    ]);
+  });
+
+  it('asks on submit, shows the pending question, then the answer', async () => {
+    const { fixture, element } = await render();
+
+    type(element, 'Is she a scientist?');
+    submit(element);
+    await fixture.whenStable();
+
+    expect(rows(element)).toEqual([['Is she a scientist?', 'Waiting for the answer']]);
+    expect(element.querySelector<HTMLButtonElement>('.ask')!.disabled).toBe(true);
+
+    const state = gameState([['Is she a scientist?', 'Yes']]);
+    http.expectOne('/api/game/today/questions').flush({ question: state.questions[0], state });
+    await fixture.whenStable();
+
+    expect(rows(element)).toEqual([['Is she a scientist?', 'Yes']]);
+    expect(element.querySelector<HTMLInputElement>('app-question-input input')!.value).toBe('');
+  });
+
+  it('shows why a question was rejected', async () => {
+    const { fixture, element } = await render();
+
+    type(element, 'Is she a scientist?');
+    submit(element);
+    http.expectOne('/api/game/today/questions').flush(
+      { detail: 'Questions can be at most 200 characters long.', code: 'game.question_too_long' },
+      {
+        status: 400,
+        statusText: 'Bad Request',
+      },
+    );
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      'Questions can be at most 200 characters long.',
+    );
+  });
+
+  it('reveals the person after the correct guess and switches to the solved state', async () => {
+    const { fixture, element } = await render(gameState([['Is she alive?', 'No']]));
+
+    type(element, 'Is it Marie Curie?');
+    submit(element);
+    const state = gameState([
+      ['Is she alive?', 'No'],
+      ['Is it Marie Curie?', 'Correct'],
+    ]);
+    http.expectOne('/api/game/today/questions').flush({ question: state.questions[0], state });
+    await fixture.whenStable();
+
+    const dialog = element.querySelector('app-reveal-modal dialog') as HTMLDialogElement;
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector('.name')?.textContent?.trim()).toBe('Marie Curie');
+    expect(dialog.querySelector('.photo')?.getAttribute('src')).toBe('/api/game/today/image');
+    expect(dialog.querySelector('.stat')?.textContent).toContain('2');
+
+    expect(element.querySelector('app-question-input')).toBeNull();
+    expect(element.querySelector('app-avatar img')?.getAttribute('alt')).toBe('Marie Curie');
+    expect(element.querySelector('.solved .caption')?.textContent?.trim()).toBe(
+      'Solved in 2 questions',
+    );
+    expect(rows(element)[0]).toEqual(['Is it Marie Curie?', 'Correct']);
+
+    dialog.querySelector<HTMLButtonElement>('.close')!.click();
+    await fixture.whenStable();
+    expect(dialog.open).toBe(false);
+
+    element.querySelector<HTMLButtonElement>('.secondary')!.click();
+    await fixture.whenStable();
+    expect(dialog.open).toBe(true);
+  });
+
+  it('does not open the reveal when loading an already solved game', async () => {
+    const { element } = await render(gameState([['Marie Curie', 'Correct']]));
+
+    expect((element.querySelector('app-reveal-modal dialog') as HTMLDialogElement).open).toBe(
+      false,
+    );
+    expect(element.querySelector('.secondary')?.textContent?.trim()).toBe("See today's result");
+  });
+
+  it('explains when there is no puzzle today', async () => {
+    const fixture = TestBed.createComponent(GamePage);
+    fixture.detectChanges();
+    http
+      .expectOne('/api/game/today')
+      .flush(
+        { detail: 'nope', code: 'game.no_puzzle_today' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'no famous person to guess today',
+    );
+  });
+
+  it('offers a retry when loading fails', async () => {
+    const fixture = TestBed.createComponent(GamePage);
+    fixture.detectChanges();
+    http.expectOne('/api/game/today').error(new ProgressEvent('error'));
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      "Can't reach the server",
+    );
+    element.querySelector<HTMLButtonElement>('.secondary')!.click();
+
+    http.expectOne('/api/game/today').flush(gameState());
+    await fixture.whenStable();
+    expect(element.querySelector('app-question-input')).not.toBeNull();
   });
 });
