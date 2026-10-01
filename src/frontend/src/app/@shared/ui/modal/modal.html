@@ -1,0 +1,11 @@
+<dialog
+  #dialog
+  class="modal"
+  [attr.aria-labelledby]="labelledBy()"
+  (cancel)="onCancel($event)"
+  (click)="onClick($event)"
+>
+  <div class="panel">
+    <ng-content />
+  </div>
+</dialog>

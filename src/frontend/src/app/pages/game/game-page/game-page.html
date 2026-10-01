@@ -1,4 +1,72 @@
-<section class="game">
-  <app-avatar />
-  <p class="caption">Who am I thinking of today?</p>
-</section>
+@switch (store.loadStatus()) {
+  @case ('loading') {
+    <section class="game centered" aria-busy="true">
+      <app-avatar />
+      <p class="caption">Loading today's person…</p>
+    </section>
+  }
+  @case ('error') {
+    <section class="game centered">
+      <app-avatar />
+      @if (store.loadError()?.code === 'game.no_puzzle_today') {
+        <p class="caption">There is no famous person to guess today. Come back tomorrow!</p>
+      } @else {
+        <p class="caption" role="alert">{{ store.loadError()?.message }}</p>
+        <button class="secondary" type="button" (click)="store.load()">Try again</button>
+      }
+    </section>
+  }
+  @case ('loaded') {
+    <section class="game">
+      <div class="intro">
+        <app-avatar
+          [imageUrl]="store.solution()?.imageUrl ?? null"
+          [name]="store.solution()?.name ?? null"
+        />
+        @if (store.solution(); as person) {
+          <div class="solved">
+            <h1 class="name">{{ person.name }}</h1>
+            <p class="caption">
+              Solved in {{ store.questionCount() }}
+              {{ store.questionCount() === 1 ? 'question' : 'questions' }}
+            </p>
+          </div>
+        } @else {
+          <h1 class="caption">Today's famous person. Ask yes/no questions.</h1>
+        }
+      </div>
+
+      @if (store.solved()) {
+        <button class="secondary" type="button" (click)="store.openReveal()">
+          See today's result
+        </button>
+      } @else if (store.questionsLeft() === 0) {
+        <p class="caption">You've used all of today's questions. Come back tomorrow!</p>
+      } @else {
+        <app-question-input
+          [value]="store.draft()"
+          [pending]="store.asking()"
+          [error]="store.askError()"
+          (valueChange)="store.setDraft($event)"
+          (submitted)="store.ask()"
+        />
+        @if (store.questionsLeft() <= 10) {
+          <p class="hint">
+            {{ store.questionsLeft() }}
+            {{ store.questionsLeft() === 1 ? 'question' : 'questions' }} left today
+          </p>
+        }
+      }
+
+      <app-question-history
+        class="history"
+        [questions]="store.questions()"
+        [pendingQuestion]="store.pendingQuestion()"
+      />
+    </section>
+
+    @if (store.game(); as game) {
+      <app-reveal-modal [game]="game" [open]="store.revealOpen()" (closed)="store.closeReveal()" />
+    }
+  }
+}

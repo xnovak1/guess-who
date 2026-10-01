@@ -15,7 +15,7 @@ describe('App', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
 
-    expect(element.querySelector('app-header .wordmark')?.textContent?.trim()).toBe('Guess Who');
+    expect(element.querySelector('app-header .wordmark')?.textContent?.trim()).toBe('Guess Who?');
     expect(element.querySelector('main router-outlet')).not.toBeNull();
   });
 });

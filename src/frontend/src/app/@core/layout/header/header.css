@@ -14,7 +14,7 @@
 .wordmark {
   font-size: var(--text-wordmark);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   color: var(--color-text);
   text-decoration: none;
 }

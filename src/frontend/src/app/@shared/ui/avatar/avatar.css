@@ -19,7 +19,7 @@
   font-size: calc(var(--avatar-size) * 0.45);
   font-weight: 300;
   line-height: 1;
-  color: var(--color-text-muted);
+  color: var(--color-text);
 }
 
 .photo {

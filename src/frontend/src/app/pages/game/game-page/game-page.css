@@ -5,14 +5,70 @@
 .game {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: var(--space-block);
-  padding: calc(var(--space-block) * 1.5) 0;
+  padding: 32px 0 24px;
+}
+
+.game.centered {
+  align-items: center;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
 }
 
 .caption {
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-label);
+  font-weight: 400;
   text-align: center;
+  text-wrap: pretty;
+}
+
+.solved {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.name {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
+.secondary {
+  height: var(--control-height);
+  padding: 0 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.secondary:hover {
+  background: var(--color-surface-active);
+}
+
+.hint {
+  margin: -12px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--color-text-faint);
+}
+
+@media (min-width: 768px) {
+  .game {
+    padding-top: 48px;
+  }
 }
