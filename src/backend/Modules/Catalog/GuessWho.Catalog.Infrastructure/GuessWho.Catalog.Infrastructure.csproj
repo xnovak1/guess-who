@@ -5,7 +5,26 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="AWSSDK.S3" />
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../GuessWho.Catalog.Application/GuessWho.Catalog.Application.csproj" />
+    <ProjectReference Include="../../../Shared/GuessWho.SharedKernel.Infrastructure/GuessWho.SharedKernel.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Seeding/persons.json" LogicalName="GuessWho.Catalog.Seeding.persons.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GuessWho.Catalog.UnitTests" />
+    <InternalsVisibleTo Include="GuessWho.IntegrationTests" />
   </ItemGroup>
 
 </Project>

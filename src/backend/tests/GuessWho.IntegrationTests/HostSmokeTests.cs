@@ -1,9 +1,10 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
+using GuessWho.IntegrationTests.Infrastructure;
 
 namespace GuessWho.IntegrationTests;
 
-public class HostSmokeTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+[Collection(ApiTestGroup.Name)]
+public class HostSmokeTests(ApiFactory factory)
 {
     [Theory]
     [InlineData("/health")]

@@ -1,0 +1,59 @@
+using GuessWho.Catalog.Domain.Persons;
+using GuessWho.Catalog.Domain.Puzzles;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace GuessWho.Catalog.Infrastructure.Persistence;
+
+internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
+{
+    public void Configure(EntityTypeBuilder<Person> builder)
+    {
+        builder.ToTable("persons");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.DisplayName).HasMaxLength(Person.MaxNameLength).IsRequired();
+        builder.Property(p => p.Aliases).IsRequired();
+        builder.Property(p => p.IsActive);
+
+        builder.ComplexProperty(p => p.Article, article =>
+        {
+            article.Property(a => a.Language).HasColumnName("wikipedia_language").HasMaxLength(20).IsRequired();
+            article.Property(a => a.Title).HasColumnName("wikipedia_title")
+                .HasMaxLength(WikipediaArticle.MaxTitleLength).IsRequired();
+        });
+
+        builder.OwnsOne(p => p.Knowledge, knowledge =>
+        {
+            knowledge.Property(k => k.ObjectKey).HasColumnName("knowledge_object_key").HasMaxLength(500).IsRequired();
+            knowledge.Property(k => k.RevisionId).HasColumnName("knowledge_revision_id");
+            knowledge.Property(k => k.Length).HasColumnName("knowledge_length");
+            knowledge.Property(k => k.FetchedAt).HasColumnName("knowledge_fetched_at");
+        });
+        builder.Navigation(p => p.Knowledge).IsRequired(false);
+
+        builder.OwnsOne(p => p.Image, image =>
+        {
+            image.Property(i => i.ObjectKey).HasColumnName("image_object_key").HasMaxLength(500).IsRequired();
+            image.Property(i => i.ContentType).HasColumnName("image_content_type").HasMaxLength(100).IsRequired();
+        });
+        builder.Navigation(p => p.Image).IsRequired(false);
+    }
+}
+
+internal sealed class DailyPuzzleConfiguration : IEntityTypeConfiguration<DailyPuzzle>
+{
+    public void Configure(EntityTypeBuilder<DailyPuzzle> builder)
+    {
+        builder.ToTable("daily_puzzles");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).HasColumnName("date").ValueGeneratedNever();
+        builder.Ignore(p => p.Date);
+
+        builder.HasOne<Person>()
+            .WithMany()
+            .HasForeignKey(p => p.PersonId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(p => p.PersonId);
+    }
+}
