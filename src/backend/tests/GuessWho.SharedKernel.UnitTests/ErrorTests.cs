@@ -9,6 +9,7 @@ public class ErrorTests
     [InlineData(ErrorType.NotFound)]
     [InlineData(ErrorType.Conflict)]
     [InlineData(ErrorType.Forbidden)]
+    [InlineData(ErrorType.Unavailable)]
     [InlineData(ErrorType.Unexpected)]
     public void Factories_SetType(ErrorType type)
     {
@@ -18,6 +19,7 @@ public class ErrorTests
             ErrorType.NotFound => Error.NotFound("c", "d"),
             ErrorType.Conflict => Error.Conflict("c", "d"),
             ErrorType.Forbidden => Error.Forbidden("c", "d"),
+            ErrorType.Unavailable => Error.Unavailable("c", "d"),
             _ => Error.Unexpected("c", "d"),
         };
 

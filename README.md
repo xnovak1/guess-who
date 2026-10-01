@@ -53,6 +53,44 @@ All containers stop when the AppHost exits. Postgres and MinIO data is kept in t
 
 Only one AppHost can run at a time: the backend (5180) and dashboard (15180) use fixed ports. If the `backend` resource fails, open its **Console logs** in the dashboard.
 
+## Game and answer engine
+
+- Players ask yes/no questions at `POST /api/game/today/questions`. The current state is at `GET /api/game/today`; the photo at `GET /api/game/today/image` is served only after the player has guessed the person.
+- Anonymous players are identified by a random HttpOnly cookie (`gw_pid`); signed-in users play as themselves.
+- A correct guess is decided deterministically by the name matcher, never by the LLM. The matcher accepts the full name, an alias or the surname, in phrases like "Is it …?". It ignores case, diacritics and suffixes like "Jr.", and tolerates one typo in longer names.
+- Every other question goes to the answer engine, grounded in the Wikipedia knowledge text. The answer then passes deterministic checks:
+  - output that is not exactly yes/no/dont_know becomes *I don't know*;
+  - guessing another person from the catalog is always *No*;
+  - output that mentions the person's name is discarded (*I don't know*);
+  - engine errors and timeouts become *I don't know*.
+- Limits: 100 questions per day, 200 characters per question, and `RateLimiting:QuestionsPerMinute` (30) questions per minute per client IP.
+
+The LLM provider is configuration only (`AnswerEngine` section):
+
+| Setting | Meaning |
+|---|---|
+| `Provider` | `Fake` (default; keyword matching, no LLM), `OpenAICompatible` (OpenAI, Azure OpenAI `/openai/v1`, OpenRouter, Groq, vLLM, LM Studio, …), `Anthropic`, `Ollama` |
+| `Model` | Model or deployment id, e.g. `gpt-5.1`, `claude-opus-5-5`, `llama3.3` |
+| `Endpoint` | API base URL; needed for non-OpenAI OpenAI-compatible hosts, defaults to `http://localhost:11434` for Ollama |
+| `ApiKey` | Required for OpenAI and Anthropic; optional for self-hosted servers |
+| `TimeoutSeconds`, `MaxOutputTokens`, `Temperature`, `UseJsonSchema` | Tuning; `Temperature` is sent only when set, since some models reject it |
+
+For local development, put the settings in the AppHost's user-secrets; the AppHost passes them to the backend:
+
+```bash
+dotnet user-secrets set "AnswerEngine:Provider" "Anthropic" --project src/aspire/GuessWho.AppHost
+```
+
+```bash
+dotnet user-secrets set "AnswerEngine:Model" "claude-opus-5-5" --project src/aspire/GuessWho.AppHost
+```
+
+```bash
+dotnet user-secrets set "Parameters:answer-engine-api-key" "<your key>" --project src/aspire/GuessWho.AppHost
+```
+
+LLM calls are traced (`GuessWho.Game.AnswerEngine` source), so their latency and token usage show up in the Aspire dashboard. To check a real provider, set `AnswerEngine__Provider`, `AnswerEngine__Model` and `AnswerEngine__ApiKey` as environment variables and run the integration tests; `LiveAnswerEngineTests` then calls the model, which costs money. Otherwise those tests are skipped.
+
 ## Catalog (famous people)
 
 - Each person links to an English (or other language) Wikipedia article. On create and on refresh, the backend downloads the article through the MediaWiki REST API. It turns the article into plain text: infobox facts first, then the sections, with references, navboxes, media and bibliography removed. The text is stored in S3 as `knowledge/{personId}/{revisionId}.txt`. That text is the only source of truth for answers. People without a photo get the Wikipedia lead image, stored under `images/{personId}/…`.

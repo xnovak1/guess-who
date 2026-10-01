@@ -94,7 +94,7 @@ The code is organized by domain (modules), not by technical layer. Each module h
 - **Provider configuration** (`AnswerEngine` section, bound to options and validated at startup):
   ```json
   "AnswerEngine": {
-    "Provider": "OpenAICompatible",   // OpenAICompatible | Anthropic | AzureOpenAI | Ollama | Fake
+    "Provider": "OpenAICompatible",   // OpenAICompatible | Anthropic | Ollama | Fake
     "Model": "…", "Endpoint": "…", "ApiKey": "…",
     "TimeoutSeconds": 20, "MaxKnowledgeChars": 200000
   }
@@ -102,7 +102,7 @@ The code is organized by domain (modules), not by technical layer. Each module h
   - `ChatClientFactory` maps `Provider` to the matching `IChatClient`:
     - `OpenAICompatible`: `OpenAI` SDK + `Microsoft.Extensions.AI.OpenAI` with a custom endpoint. This covers OpenAI, OpenRouter, Groq, vLLM, LM Studio, and others.
     - `Anthropic`: the `Anthropic` SDK's `IChatClient` adapter.
-    - `AzureOpenAI`.
+    - Azure OpenAI is reached through `OpenAICompatible` (its `/openai/v1` endpoint); `Azure.AI.OpenAI` 2.1 is built against an older OpenAI SDK than `Microsoft.Extensions.AI.OpenAI` needs.
     - `Ollama`: OllamaSharp.
   - `Fake` registers a keyword-based `FakeAnswerEngine` for tests and for running without a key.
   - A knowledge text above `MaxKnowledgeChars` gets a warning at import time. It is never silently truncated at answer time.

@@ -1,4 +1,5 @@
 using GuessWho.Catalog.Application.Abstractions;
+using GuessWho.Game.Application;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -24,6 +25,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     private readonly MinioContainer _minio = new MinioBuilder(MinioImage).Build();
 
     public StubWikipediaClient Wikipedia { get; } = new();
+
+    public StubAnswerEngine AnswerEngine { get; } = new();
 
     public async ValueTask InitializeAsync()
     {
@@ -56,11 +59,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             "ConnectionStrings:minio",
             $"Endpoint={_minio.GetConnectionString()};AccessKey={_minio.GetAccessKey()};SecretKey={_minio.GetSecretKey()}");
         builder.UseSetting("Catalog:Seed:Enabled", "false");
+        builder.UseSetting("RateLimiting:QuestionsPerMinute", "1000");
 
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IWikipediaClient>();
             services.AddSingleton<IWikipediaClient>(Wikipedia);
+            services.RemoveAll<IAnswerEngine>();
+            services.AddSingleton<IAnswerEngine>(AnswerEngine);
 
             services.AddAuthentication(TestAuthHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });

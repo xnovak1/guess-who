@@ -7,6 +7,9 @@ public enum ErrorType
     NotFound,
     Conflict,
     Forbidden,
+
+    /// <summary>A dependency or required data is temporarily missing; retrying later may succeed.</summary>
+    Unavailable,
     Unexpected,
 }
 
@@ -22,6 +25,8 @@ public sealed record Error(string Code, string Description, ErrorType Type)
     public static Error Conflict(string code, string description) => new(code, description, ErrorType.Conflict);
 
     public static Error Forbidden(string code, string description) => new(code, description, ErrorType.Forbidden);
+
+    public static Error Unavailable(string code, string description) => new(code, description, ErrorType.Unavailable);
 
     public static Error Unexpected(string code, string description) => new(code, description, ErrorType.Unexpected);
 }
