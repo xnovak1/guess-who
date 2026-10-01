@@ -24,7 +24,8 @@ internal static class AuthEndpoints
             .WithTags("Auth")
             .AddEndpointFilter(async (context, next) =>
             {
-                context.HttpContext.Response.Headers.CacheControl = "no-store";
+                // Exactly what the antiforgery token writer sets, so it does not warn about overriding it.
+                context.HttpContext.Response.Headers.CacheControl = "no-cache, no-store";
                 return await next(context);
             });
 

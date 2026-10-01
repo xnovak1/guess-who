@@ -1,0 +1,16 @@
+# Keep the build context small: sources only, no build output, dependencies or secrets.
+.git
+.vs
+.vscode
+.idea
+**/bin
+**/obj
+**/TestResults
+**/node_modules
+**/dist
+**/.angular
+**/*.user
+src/backend/tests
+deploy/.env
+*.md
+guess-who-*.html

@@ -1,0 +1,90 @@
+# Production-style deployment: frontend (nginx + Angular), backend (ASP.NET) and database (PostgreSQL 18).
+# Only the frontend publishes a port; the backend is reached through the frontend's /api proxy, and the
+# database sits on an internal network without internet access.
+#
+#   cp deploy/.env.example deploy/.env   # then fill it in
+#   docker compose -f deploy/docker-compose.yml up -d --build
+#
+# Photos and knowledge texts go to an external S3-compatible bucket (S3_* settings). To try it without
+# one, add a local MinIO: -f deploy/docker-compose.yml -f deploy/docker-compose.local-s3.yml
+
+name: guess-who
+
+services:
+  frontend:
+    build:
+      context: ..
+      dockerfile: deploy/frontend.Dockerfile
+    image: guess-who-frontend
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+    networks:
+      - app
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/backend.Dockerfile
+    image: guess-who-backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # Client IPs (for rate limiting) and the original scheme come from the frontend proxy.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      ConnectionStrings__guesswho: "Host=db;Port=5432;Database=guesswho;Username=guesswho;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}"
+      S3__ServiceUrl: ${S3_SERVICE_URL:-}
+      S3__AccessKey: ${S3_ACCESS_KEY:-}
+      S3__SecretKey: ${S3_SECRET_KEY:-}
+      S3__BucketName: ${S3_BUCKET:-guesswho}
+      S3__Region: ${S3_REGION:-us-east-1}
+      S3__ForcePathStyle: ${S3_FORCE_PATH_STYLE:-true}
+      S3__CreateBucketIfMissing: ${S3_CREATE_BUCKET:-false}
+      Identity__Admin__Username: ${ADMIN_USERNAME:-admin}
+      Identity__Admin__Password: ${ADMIN_PASSWORD:-}
+      Catalog__Seed__Enabled: ${SEED_CATALOG:-true}
+      AnswerEngine__Provider: ${ANSWER_ENGINE_PROVIDER:-Fake}
+      AnswerEngine__Model: ${ANSWER_ENGINE_MODEL:-}
+      AnswerEngine__Endpoint: ${ANSWER_ENGINE_ENDPOINT:-}
+      AnswerEngine__ApiKey: ${ANSWER_ENGINE_API_KEY:-}
+      RateLimiting__QuestionsPerMinute: ${QUESTIONS_PER_MINUTE:-30}
+      RateLimiting__AuthAttemptsPerMinute: ${AUTH_ATTEMPTS_PER_MINUTE:-10}
+    volumes:
+      # Keys of the sign-in and antiforgery cookies; without them every restart signs everybody out.
+      - data-protection-keys:/keys
+    networks:
+      # "app" also gives the backend outbound internet access for Wikipedia and the LLM provider.
+      - app
+      - data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: guesswho
+      POSTGRES_USER: guesswho
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      # PostgreSQL 18 keeps its data in a versioned directory below /var/lib/postgresql.
+      - db-data:/var/lib/postgresql
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U guesswho -d guesswho"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+networks:
+  app: {}
+  data:
+    internal: true
+
+volumes:
+  db-data: {}
+  data-protection-keys: {}
