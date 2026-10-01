@@ -1,0 +1,228 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using GuessWho.Catalog.Application.Persons;
+using GuessWho.Catalog.Application.Puzzles;
+using GuessWho.Catalog.Contracts;
+using GuessWho.IntegrationTests.Infrastructure;
+using GuessWho.SharedKernel.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GuessWho.IntegrationTests.Catalog;
+
+[Collection(ApiTestGroup.Name)]
+public class CatalogAdminTests(ApiFactory factory)
+{
+    private const string Persons = "/api/catalog/admin/persons";
+    private const string Puzzles = "/api/catalog/admin/puzzles";
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    // Each test schedules its own far-future day so tests never share puzzle dates.
+    private static int _nextDay;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private readonly HttpClient _admin = factory.CreateClient(Roles.Admin);
+
+    private static DateOnly UniqueFutureDate() => new DateOnly(2100, 1, 1).AddDays(Interlocked.Increment(ref _nextDay));
+
+    private static string UniqueTitle() => $"Test_Person_{Guid.NewGuid():N}";
+
+    private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private async Task<PersonChangeResult> CreatePersonAsync(string? title = null, string name = "Test Person")
+    {
+        var response = await _admin.PostAsJsonAsync(
+            Persons, new PersonInput(name, ["Alias"], "en", title ?? UniqueTitle()), Json, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        return (await response.Content.ReadFromJsonAsync<PersonChangeResult>(Json, Ct))!;
+    }
+
+    private static async Task<string?> ProblemCodeAsync(HttpResponseMessage response)
+    {
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(Json, Ct);
+        return problem?.Extensions.TryGetValue("code", out var code) == true ? code?.ToString() : null;
+    }
+
+    [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData(Roles.User, HttpStatusCode.Forbidden)]
+    public async Task AdminEndpoints_RequireAdminRole(string? role, HttpStatusCode expected)
+    {
+        using var client = factory.CreateClient(role);
+
+        var response = await client.GetAsync(new Uri(Persons, UriKind.Relative), Ct);
+
+        response.StatusCode.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task CreatePerson_ImportsWikipediaKnowledgeAndLeadImageIntoStorage()
+    {
+        var title = UniqueTitle();
+
+        var created = await CreatePersonAsync(title, "Marie Curie");
+
+        created.Person.DisplayName.ShouldBe("Marie Curie");
+        created.Person.IsPlayable.ShouldBeTrue();
+        created.Person.HasImage.ShouldBeTrue();
+        created.Person.Knowledge!.RevisionId.ShouldBe(100);
+        created.Import!.ImageImported.ShouldBeTrue();
+        created.ImportError.ShouldBeNull();
+
+        var knowledge = await _admin.GetStringAsync(new Uri($"{Persons}/{created.Person.Id}/knowledge", UriKind.Relative), Ct);
+        knowledge.ShouldBe(StubWikipediaClient.ArticleText(title, 100));
+
+        var image = await _admin.GetAsync(new Uri($"{Persons}/{created.Person.Id}/image", UriKind.Relative), Ct);
+        image.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
+        (await image.Content.ReadAsByteArrayAsync(Ct)).ShouldBe(StubWikipediaClient.LeadImage);
+    }
+
+    [Fact]
+    public async Task CreatePerson_WithInvalidTitle_ReturnsValidationProblem()
+    {
+        var response = await _admin.PostAsJsonAsync(Persons, new PersonInput("X", [], "en", "a|b"), Json, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ProblemCodeAsync(response)).ShouldBe("person.wikipedia_title_invalid");
+    }
+
+    [Fact]
+    public async Task CreatePerson_WithMissingArticle_IsSavedButNotPlayable()
+    {
+        var title = UniqueTitle();
+        factory.Wikipedia.SetMissing(title);
+
+        var created = await CreatePersonAsync(title);
+
+        created.Person.IsPlayable.ShouldBeFalse();
+        created.ImportError!.Code.ShouldBe("wikipedia.article_not_found");
+        (await _admin.GetAsync(new Uri($"{Persons}/{created.Person.Id}", UriKind.Relative), Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task RefreshKnowledge_StoresLatestRevision()
+    {
+        var title = UniqueTitle();
+        var created = await CreatePersonAsync(title);
+        factory.Wikipedia.SetRevision(title, 101);
+
+        var refresh = await _admin.PostAsync(
+            new Uri($"{Persons}/{created.Person.Id}/knowledge/refresh", UriKind.Relative), null, Ct);
+
+        refresh.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await refresh.Content.ReadFromJsonAsync<KnowledgeImportResult>(Json, Ct))!.RevisionId.ShouldBe(101);
+        (await _admin.GetStringAsync(new Uri($"{Persons}/{created.Person.Id}/knowledge", UriKind.Relative), Ct))
+            .ShouldBe(StubWikipediaClient.ArticleText(title, 101));
+    }
+
+    [Fact]
+    public async Task UploadImage_ReplacesThePhoto_AndRejectsUnsupportedTypes()
+    {
+        var created = await CreatePersonAsync();
+        var imageUrl = new Uri($"{Persons}/{created.Person.Id}/image", UriKind.Relative);
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+
+        using var jpegContent = new ByteArrayContent(jpeg);
+        jpegContent.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        (await _admin.PutAsync(imageUrl, jpegContent, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var image = await _admin.GetAsync(imageUrl, Ct);
+        image.Content.Headers.ContentType!.MediaType.ShouldBe("image/jpeg");
+        (await image.Content.ReadAsByteArrayAsync(Ct)).ShouldBe(jpeg);
+
+        using var gif = new ByteArrayContent([0x47, 0x49, 0x46]);
+        gif.Headers.ContentType = new MediaTypeHeaderValue("image/gif");
+        var rejected = await _admin.PutAsync(imageUrl, gif, Ct);
+        rejected.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ProblemCodeAsync(rejected)).ShouldBe("person_image.unsupported_type");
+    }
+
+    [Fact]
+    public async Task UpdatePerson_CanDeactivate()
+    {
+        var created = await CreatePersonAsync();
+        var input = new PersonInput("Renamed", [], "en", created.Person.WikipediaTitle, IsActive: false);
+
+        var response = await _admin.PutAsJsonAsync($"{Persons}/{created.Person.Id}", input, Json, Ct);
+
+        var updated = (await response.Content.ReadFromJsonAsync<PersonChangeResult>(Json, Ct))!.Person;
+        updated.DisplayName.ShouldBe("Renamed");
+        updated.IsActive.ShouldBeFalse();
+        updated.IsPlayable.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task SchedulePuzzle_IsListedAndServedToOtherModules_AndBlocksDeletingThePerson()
+    {
+        var created = await CreatePersonAsync(name: "Scheduled Person");
+        var date = UniqueFutureDate();
+
+        var schedule = await _admin.PutAsJsonAsync($"{Puzzles}/{Iso(date)}", new { personId = created.Person.Id }, Json, Ct);
+        schedule.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var listed = await _admin.GetFromJsonAsync<List<ScheduledPuzzle>>(
+            $"{Puzzles}?from={Iso(date)}&to={Iso(date)}", Json, Ct);
+        listed.ShouldBe([new ScheduledPuzzle(date, created.Person.Id, "Scheduled Person")]);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var puzzle = await scope.ServiceProvider.GetRequiredService<ICatalogApi>().GetPuzzleAsync(date, Ct);
+            puzzle!.PersonId.ShouldBe(created.Person.Id);
+            puzzle.Aliases.ShouldBe(["Alias"]);
+        }
+
+        var delete = await _admin.DeleteAsync(new Uri($"{Persons}/{created.Person.Id}", UriKind.Relative), Ct);
+        delete.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ProblemCodeAsync(delete)).ShouldBe("person.used_in_puzzles");
+    }
+
+    [Fact]
+    public async Task SchedulePuzzle_InThePast_IsRejected()
+    {
+        var created = await CreatePersonAsync();
+
+        var response = await _admin.PutAsJsonAsync($"{Puzzles}/2000-01-01", new { personId = created.Person.Id }, Json, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ProblemCodeAsync(response)).ShouldBe("puzzle.date_in_past");
+    }
+
+    [Fact]
+    public async Task UnscheduledDay_IsResolvedOnceAndThenStable()
+    {
+        await CreatePersonAsync();
+        var date = UniqueFutureDate();
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<ICatalogApi>();
+
+        var first = await catalog.GetPuzzleAsync(date, Ct);
+        await CreatePersonAsync();
+        var second = await catalog.GetPuzzleAsync(date, Ct);
+
+        first.ShouldNotBeNull();
+        second!.PersonId.ShouldBe(first.PersonId);
+        (await catalog.GetPersonKnowledgeAsync(first.PersonId, Ct)).ShouldNotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task DeletePerson_RemovesIt()
+    {
+        var created = await CreatePersonAsync();
+
+        (await _admin.DeleteAsync(new Uri($"{Persons}/{created.Person.Id}", UriKind.Relative), Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await _admin.GetAsync(new Uri($"{Persons}/{created.Person.Id}", UriKind.Relative), Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+}

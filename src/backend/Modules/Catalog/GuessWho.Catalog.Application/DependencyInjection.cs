@@ -1,0 +1,20 @@
+using GuessWho.Catalog.Application.Persons;
+using GuessWho.Catalog.Application.Puzzles;
+using GuessWho.Catalog.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GuessWho.Catalog.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddCatalogApplication(this IServiceCollection services)
+    {
+        services.AddScoped<PersonKnowledgeImporter>();
+        services.AddScoped<PersonCommands>();
+        services.AddScoped<PersonQueries>();
+        services.AddScoped<DailyPuzzleService>();
+        services.AddScoped<ICatalogApi, CatalogApi>();
+
+        return services;
+    }
+}

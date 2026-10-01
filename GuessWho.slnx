@@ -7,8 +7,10 @@
     <Project Path="src/backend/Host/GuessWho.Api/GuessWho.Api.csproj" />
   </Folder>
   <Folder Name="/Shared/">
+    <Project Path="src/backend/Shared/GuessWho.SharedKernel.Infrastructure/GuessWho.SharedKernel.Infrastructure.csproj" />
     <Project Path="src/backend/Shared/GuessWho.SharedKernel/GuessWho.SharedKernel.csproj" />
   </Folder>
+  <Folder Name="/Modules/" />
   <Folder Name="/Modules/Catalog/">
     <Project Path="src/backend/Modules/Catalog/GuessWho.Catalog.Application/GuessWho.Catalog.Application.csproj" />
     <Project Path="src/backend/Modules/Catalog/GuessWho.Catalog.Contracts/GuessWho.Catalog.Contracts.csproj" />
@@ -36,5 +38,6 @@
     <Project Path="src/backend/tests/GuessWho.ArchitectureTests/GuessWho.ArchitectureTests.csproj" />
     <Project Path="src/backend/tests/GuessWho.IntegrationTests/GuessWho.IntegrationTests.csproj" />
     <Project Path="src/backend/tests/GuessWho.SharedKernel.UnitTests/GuessWho.SharedKernel.UnitTests.csproj" />
+    <Project Path="src/backend/tests/Modules/GuessWho.Catalog.UnitTests/GuessWho.Catalog.UnitTests.csproj" />
   </Folder>
 </Solution>

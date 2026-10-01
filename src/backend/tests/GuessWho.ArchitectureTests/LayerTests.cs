@@ -41,7 +41,10 @@ public class LayerTests
             .HaveDependencyOnAny(
                 Modules.Namespace(module, "Infrastructure"),
                 "Microsoft.AspNetCore",
-                "Amazon")
+                "Microsoft.EntityFrameworkCore",
+                "Npgsql",
+                "Amazon",
+                "AngleSharp")
             .GetResult();
 
         result.IsSuccessful.ShouldBeTrue($"Offending types: {ModuleBoundaryTests.Offenders(result)}");
@@ -61,10 +64,12 @@ public class LayerTests
         result.IsSuccessful.ShouldBeTrue($"Offending types: {ModuleBoundaryTests.Offenders(result)}");
     }
 
-    [Fact]
-    public void SharedKernel_DoesNotDependOnModules()
+    [Theory]
+    [InlineData(typeof(SharedKernel.Result))]
+    [InlineData(typeof(SharedKernel.Infrastructure.Policies))]
+    public void SharedKernel_DoesNotDependOnModules(Type sharedType)
     {
-        var result = Types.InAssembly(typeof(SharedKernel.Result).Assembly)
+        var result = Types.InAssembly(sharedType.Assembly)
             .ShouldNot()
             .HaveDependencyOnAny(Modules.Names.Select(m => $"GuessWho.{m}").ToArray())
             .GetResult();
