@@ -16,6 +16,13 @@
         </button>
         @if (menuOpen()) {
           <div id="account-menu" class="menu" role="menu">
+            <a
+              class="menu-item"
+              role="menuitem"
+              routerLink="/account/stats"
+              (click)="menuOpen.set(false)"
+              >My stats</a
+            >
             <button class="menu-item" type="button" role="menuitem" (click)="logout()">
               Log out
             </button>

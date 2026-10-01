@@ -1,5 +1,7 @@
 :host {
   display: block;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
 }
 
 .game {
@@ -45,7 +47,11 @@
 }
 
 .secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   height: var(--control-height);
+  text-decoration: none;
   padding: 0 20px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);

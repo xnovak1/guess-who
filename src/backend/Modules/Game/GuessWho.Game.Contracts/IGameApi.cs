@@ -9,4 +9,10 @@ public interface IGameApi
     /// </summary>
     /// <returns>How many games now belong to the user that did not before.</returns>
     Task<int> MergePlayerAsync(Guid anonymousPlayerId, Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Every game played so far, e.g. to rebuild statistics.</summary>
+    Task<IReadOnlyList<GameResultDto>> ExportResultsAsync(CancellationToken cancellationToken);
 }
+
+/// <param name="QuestionCount">Questions asked that day, including the correct guess.</param>
+public sealed record GameResultDto(Guid PlayerId, DateOnly Date, bool Solved, int QuestionCount);

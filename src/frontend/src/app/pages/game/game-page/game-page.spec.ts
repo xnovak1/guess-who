@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { AuthStore } from '@core/auth/auth.store';
 import { gameState } from '../data/game.testing';
 import { GamePage } from './game-page';
@@ -10,7 +11,7 @@ describe('GamePage', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -177,10 +178,25 @@ describe('GamePage', () => {
       .flush({ user: { id: '1', username: 'jane_doe', roles: ['User'] } });
     await signedIn;
     http.expectOne('/api/game/today').flush(gameState([['Marie Curie', 'Correct']]));
+    http.expectOne('/api/stats/me').flush({ currentStreak: 5 });
+    http.expectOne('/api/stats/compare?period=today').flush({ fasterThan: 78 });
     await fixture.whenStable();
 
-    expect(element.querySelector('.secondary')?.textContent?.trim()).toBe("See today's result");
-    expect(element.querySelector('.text-link')).toBeNull();
+    const statsLink = element.querySelector('a.secondary');
+    expect(statsLink?.textContent?.trim()).toBe('See your stats');
+    expect(statsLink?.getAttribute('href')).toBe('/account/stats');
+
+    element.querySelector<HTMLButtonElement>('.text-link')!.click();
+    await fixture.whenStable();
+    const stats = [...element.querySelectorAll('app-reveal-modal .stat')].map((s) => [
+      s.querySelector('.value')?.textContent?.trim(),
+      s.querySelector('.label')?.textContent?.trim(),
+    ]);
+    expect(stats).toEqual([
+      ['1', 'question'],
+      ['5', 'day streak'],
+      ['Top 22%', 'today'],
+    ]);
   });
 
   it('explains when there is no puzzle today', async () => {

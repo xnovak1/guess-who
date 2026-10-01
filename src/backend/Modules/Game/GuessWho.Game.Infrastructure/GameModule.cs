@@ -32,6 +32,7 @@ public static class GameModule
 
         services.AddScoped<GameService>();
         services.AddScoped<IGameApi, GameApi>();
+        services.AddScoped<StatisticsReporter>();
 
         services.AddDbContext<GameDbContext>((provider, options) => ConfigureDbContext(
             options,

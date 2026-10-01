@@ -49,7 +49,10 @@ describe('Header', () => {
     await fixture.whenStable();
     expect(button.getAttribute('aria-expanded')).toBe('true');
 
-    element.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click();
+    expect(element.querySelector('a[role="menuitem"]')?.getAttribute('href')).toBe(
+      '/account/stats',
+    );
+    element.querySelector<HTMLButtonElement>('button[role="menuitem"]')!.click();
     http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
     await fixture.whenStable();
 

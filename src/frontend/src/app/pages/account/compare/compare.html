@@ -1,0 +1,67 @@
+<div class="chips" role="radiogroup" aria-label="Period">
+  @for (p of periods; track p.value) {
+    <button
+      class="chip"
+      type="button"
+      role="radio"
+      [attr.aria-checked]="period() === p.value"
+      [class.active]="period() === p.value"
+      (click)="periodChange.emit(p.value)"
+    >
+      {{ p.label }}
+    </button>
+  }
+</div>
+
+@if (comparison(); as c) {
+  <div class="percentile" [attr.aria-busy]="loading()">
+    @if (c.fasterThan !== null) {
+      <span class="percentile-label">You solved faster than</span>
+      <span class="percentile-value">{{ c.fasterThan }}%</span>
+      <span class="percentile-label">of players {{ phrase() }}</span>
+      <div
+        class="track"
+        role="meter"
+        aria-label="Faster than"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-valuenow]="c.fasterThan"
+        [style.--value]="c.fasterThan + '%'"
+      >
+        <span class="track-fill"></span>
+        <span class="track-marker"></span>
+      </div>
+    } @else if (c.you) {
+      <span class="percentile-label">You're the only one who solved it {{ phrase() }} so far.</span>
+    } @else {
+      <span class="percentile-label">Solve a day {{ phrase() }} to see how you compare.</span>
+    }
+  </div>
+
+  <section class="leaderboard" aria-labelledby="leaderboard-title">
+    <h2 id="leaderboard-title" class="leaderboard-title">Leaderboard · fewest questions</h2>
+    @if (rows().top.length === 0) {
+      <p class="empty">Nobody has solved it {{ phrase() }} yet.</p>
+    } @else {
+      <ol class="rows">
+        @for (entry of rows().top; track entry.username) {
+          <li class="row" [class.you]="entry.isYou">
+            <span class="rank">{{ entry.rank }}</span>
+            <span class="name">{{ entry.isYou ? 'You' : '@' + entry.username }}</span>
+            <span class="score">{{ score(entry) }}</span>
+          </li>
+        }
+      </ol>
+      @if (rows().you; as you) {
+        <div class="gap" aria-hidden="true">···</div>
+        <div class="row you">
+          <span class="rank">{{ you.rank }}</span>
+          <span class="name">You</span>
+          <span class="score">{{ score(you) }}</span>
+        </div>
+      }
+    }
+  </section>
+} @else if (loading()) {
+  <p class="empty" aria-busy="true">Loading…</p>
+}

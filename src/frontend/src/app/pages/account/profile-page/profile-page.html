@@ -1,0 +1,23 @@
+<h1 class="title">Profile</h1>
+
+@if (auth.user(); as user) {
+  <dl class="facts">
+    <div class="fact">
+      <dt>Username</dt>
+      <dd>{{ '@' + user.username }}</dd>
+    </div>
+    @if (user.roles.includes('Admin')) {
+      <div class="fact">
+        <dt>Role</dt>
+        <dd>Administrator</dd>
+      </div>
+    }
+  </dl>
+}
+
+<!-- On wide screens these live in the navigation column. -->
+<nav class="links" aria-label="Settings">
+  <a class="link" routerLink="/account/stats">Statistics</a>
+  <a class="link" routerLink="/account/password">Change password</a>
+  <button class="link" type="button" (click)="auth.logout()">Log out</button>
+</nav>

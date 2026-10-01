@@ -1,0 +1,229 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-block);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle-strong);
+  border-radius: var(--radius-card);
+}
+
+.card-value {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.card-label {
+  font-size: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.block-title {
+  margin: 0;
+  font-size: var(--text-label);
+  font-weight: 500;
+}
+
+.empty {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-text-faint);
+}
+
+/* Horizontal bars on phones. */
+.bars {
+  display: grid;
+  grid-template-columns: 44px 1fr 24px;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.bar {
+  display: contents;
+}
+
+.bar-track {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--color-surface);
+}
+
+.bar-fill {
+  display: block;
+  width: var(--fill);
+  height: 100%;
+  border-radius: 5px;
+  background: var(--color-bar-neutral);
+}
+
+.bar.top .bar-fill {
+  background: var(--color-accent);
+}
+
+.bar-count {
+  text-align: right;
+}
+
+.bar.top .bar-count {
+  color: var(--color-text);
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  aspect-ratio: 1;
+  border-radius: var(--radius-cal);
+}
+
+.solved {
+  background: var(--color-cal-solved);
+}
+
+.unsolved {
+  background: var(--color-cal-unsolved);
+}
+
+.none {
+  border: 1px dashed var(--color-bar-neutral);
+}
+
+.today {
+  outline: 1.5px solid var(--color-accent);
+  outline-offset: -1.5px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.swatch.none {
+  border-color: var(--color-border-focus);
+}
+
+/* Wide screens: vertical bars in a card (1i). */
+@media (min-width: 1024px) {
+  .cards {
+    gap: 10px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .card-value {
+    font-size: 30px;
+  }
+
+  .chart-block {
+    padding: 18px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-subtle-strong);
+    border-radius: var(--radius-card);
+  }
+
+  .chart-block .block-title {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--color-text-muted);
+  }
+
+  .bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    height: 180px;
+  }
+
+  .bar {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    height: 100%;
+  }
+
+  .bar-label {
+    order: 3;
+    font-size: 11px;
+  }
+
+  .bar.top .bar-label {
+    color: var(--color-text);
+  }
+
+  .bar-count {
+    order: 1;
+    text-align: center;
+  }
+
+  .bar-track {
+    order: 2;
+    display: flex;
+    align-items: flex-end;
+    width: 100%;
+    flex: 1;
+    background: none;
+  }
+
+  .bar-fill {
+    width: 100%;
+    height: var(--fill);
+    border-radius: 6px;
+  }
+}

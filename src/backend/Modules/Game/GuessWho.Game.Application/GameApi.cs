@@ -1,4 +1,5 @@
 using GuessWho.Game.Contracts;
+using GuessWho.Game.Domain;
 using Microsoft.Extensions.Logging;
 
 namespace GuessWho.Game.Application;
@@ -6,6 +7,7 @@ namespace GuessWho.Game.Application;
 public sealed partial class GameApi(
     IGameSessionRepository sessions,
     IGameUnitOfWork unitOfWork,
+    StatisticsReporter statistics,
     ILogger<GameApi> logger) : IGameApi
 {
     public async Task<int> MergePlayerAsync(Guid anonymousPlayerId, Guid userId, CancellationToken cancellationToken)
@@ -22,7 +24,7 @@ public sealed partial class GameApi(
         }
 
         var owned = (await sessions.ListByPlayerAsync(userId, cancellationToken)).ToDictionary(s => s.PuzzleDate);
-        var moved = 0;
+        var moved = new List<GameSession>();
         foreach (var session in anonymous)
         {
             if (owned.TryGetValue(session.PuzzleDate, out var existing))
@@ -37,7 +39,7 @@ public sealed partial class GameApi(
             }
 
             session.TransferTo(userId);
-            moved++;
+            moved.Add(session);
         }
 
         if (!await unitOfWork.TrySaveChangesAsync(cancellationToken))
@@ -47,9 +49,13 @@ public sealed partial class GameApi(
             return 0;
         }
 
-        LogMerged(logger, moved, userId);
-        return moved;
+        await statistics.ReportMergeAsync(anonymousPlayerId, userId, moved, cancellationToken);
+        LogMerged(logger, moved.Count, userId);
+        return moved.Count;
     }
+
+    public Task<IReadOnlyList<GameResultDto>> ExportResultsAsync(CancellationToken cancellationToken) =>
+        sessions.ExportResultsAsync(cancellationToken);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Moved {Count} anonymous game(s) to user {UserId}")]
     private static partial void LogMerged(ILogger logger, int count, Guid userId);

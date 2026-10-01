@@ -1,0 +1,44 @@
+<nav class="segmented" aria-label="Statistics">
+  <a
+    class="segment"
+    routerLink="/account/stats"
+    [class.active]="view() === 'mine'"
+    [attr.aria-current]="view() === 'mine' ? 'page' : null"
+    >My stats</a
+  >
+  <a
+    class="segment"
+    routerLink="/account/stats/compare"
+    [class.active]="view() === 'compare'"
+    [attr.aria-current]="view() === 'compare' ? 'page' : null"
+    >Compare</a
+  >
+</nav>
+
+@if (stats.error() && stats.mineStatus() === 'error') {
+  <p class="error" role="alert">
+    {{ stats.error() }}
+    <button class="retry" type="button" (click)="stats.reload()">Try again</button>
+  </p>
+}
+
+<div class="sections">
+  <section class="section" [class.hidden-on-phone]="view() !== 'mine'" aria-labelledby="mine-title">
+    <h1 id="mine-title" class="section-title">My stats</h1>
+    <app-my-stats [stats]="stats.mine()" [loading]="stats.mineStatus() === 'loading'" />
+  </section>
+
+  <section
+    class="section"
+    [class.hidden-on-phone]="view() !== 'compare'"
+    aria-labelledby="compare-title"
+  >
+    <h1 id="compare-title" class="section-title">Compared to others</h1>
+    <app-compare
+      [comparison]="stats.comparison()"
+      [period]="stats.period()"
+      [loading]="stats.comparisonStatus() === 'loading'"
+      (periodChange)="stats.selectPeriod($event)"
+    />
+  </section>
+</div>

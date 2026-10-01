@@ -1,7 +1,9 @@
 using GuessWho.Catalog.Contracts;
 using GuessWho.Game.Application;
+using GuessWho.Game.Contracts;
 using GuessWho.Game.Domain;
 using GuessWho.SharedKernel;
+using GuessWho.Statistics.Contracts;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -20,6 +22,7 @@ public class GameServiceTests
     private readonly InMemoryGameSessionRepository _sessions = new();
     private readonly ICatalogApi _catalog = Substitute.For<ICatalogApi>();
     private readonly IAnswerEngine _engine = Substitute.For<IAnswerEngine>();
+    private readonly IStatisticsApi _statistics = Substitute.For<IStatisticsApi>();
 
     public GameServiceTests()
     {
@@ -34,7 +37,13 @@ public class GameServiceTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private GameService Service => new(
-        _sessions, _sessions, _catalog, _engine, new SystemClock(_time), NullLogger<GameService>.Instance);
+        _sessions,
+        _sessions,
+        _catalog,
+        _engine,
+        new SystemClock(_time),
+        new StatisticsReporter(_statistics, NullLogger<StatisticsReporter>.Instance),
+        NullLogger<GameService>.Instance);
 
     private void EngineReturns(string? raw) =>
         _engine.AnswerAsync(Arg.Any<AnswerRequest>(), Arg.Any<CancellationToken>())
@@ -148,6 +157,37 @@ public class GameServiceTests
     }
 
     [Fact]
+    public async Task Ask_ReportsTheDayToStatistics()
+    {
+        await Service.AskAsync(Player, "Is she alive?", Ct);
+        await Service.AskAsync(Player, "Is it Marie Curie?", Ct);
+
+        await _statistics.Received(1).RecordResultAsync(new PlayerResultDto(Player, Today, false, 1), Arg.Any<CancellationToken>());
+        await _statistics.Received(1).RecordResultAsync(new PlayerResultDto(Player, Today, true, 2), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Ask_StillSucceeds_WhenStatisticsFail()
+    {
+        _statistics.RecordResultAsync(Arg.Any<PlayerResultDto>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("db down")));
+
+        var outcome = await Service.AskAsync(Player, "Is she alive?", Ct);
+
+        outcome.IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Ask_ConflictingSave_IsNotReported()
+    {
+        _sessions.FailNextSave = true;
+
+        await Service.AskAsync(Player, "Is she alive?", Ct);
+
+        await _statistics.DidNotReceiveWithAnyArgs().RecordResultAsync(default!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task NewUtcDay_StartsANewSession()
     {
         await Service.AskAsync(Player, "Marie Curie", Ct);
@@ -212,6 +252,11 @@ internal sealed class InMemoryGameSessionRepository : IGameSessionRepository, IG
     public void Add(GameSession session) => Items.Add(session);
 
     public void Remove(GameSession session) => Items.Remove(session);
+
+    public Task<IReadOnlyList<GameResultDto>> ExportResultsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<GameResultDto>>(Items
+            .Select(s => new GameResultDto(s.PlayerId, s.PuzzleDate, s.Status == GameStatus.Solved, s.Questions.Count))
+            .ToList());
 
     public Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken)
     {

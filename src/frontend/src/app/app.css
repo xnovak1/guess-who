@@ -13,7 +13,7 @@
 .content {
   flex: 1;
   width: 100%;
-  max-width: calc(var(--content-max-width) + 2 * var(--space-page));
+  /* Pages set their own width: the game is a narrow column, account pages use more room. */
   margin: 0 auto;
   padding: 0 var(--space-page);
 }

@@ -10,6 +10,7 @@
     <ProjectReference Include="../GuessWho.Game.Domain/GuessWho.Game.Domain.csproj" />
     <ProjectReference Include="../GuessWho.Game.Contracts/GuessWho.Game.Contracts.csproj" />
     <ProjectReference Include="../../Catalog/GuessWho.Catalog.Contracts/GuessWho.Catalog.Contracts.csproj" />
+    <ProjectReference Include="../../Statistics/GuessWho.Statistics.Contracts/GuessWho.Statistics.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

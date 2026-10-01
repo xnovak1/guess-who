@@ -12,6 +12,7 @@ public sealed partial class GameService(
     ICatalogApi catalog,
     IAnswerEngine engine,
     IClock clock,
+    StatisticsReporter statistics,
     ILogger<GameService> logger)
 {
     public async Task<Result<GameState>> GetTodayAsync(Guid playerId, CancellationToken cancellationToken)
@@ -66,6 +67,8 @@ public sealed partial class GameService(
         {
             return GameErrors.ConcurrentRequest;
         }
+
+        await statistics.ReportAsync(session, cancellationToken);
 
         return new AskOutcome(QuestionView.From(asked.Value), GameState.Of(today, session, puzzle.DisplayName));
     }
