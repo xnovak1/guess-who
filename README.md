@@ -84,6 +84,34 @@ Then open `http://<host>:8080` (or your `HTTP_PORT`).
   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local-s3.yml up -d --build
   ```
 
+## CI/CD (GitHub Actions + Coolify)
+
+| Workflow | Runs on | Does |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | every pull request to `main` | backend tests (unit, architecture, integration with Testcontainers), frontend formatting/tests/build, both Docker images, compose validation; the **CI result** job sums them up |
+| [`deploy.yml`](.github/workflows/deploy.yml) | every push to `main` (and manually) | runs the same CI on the merged code, then has Coolify deploy, waits until the deployment has finished and smoke-tests the live app |
+
+Deployments run one at a time in merge order. A failed test or deployment shows as a failed run on the commit in `main`.
+
+### One-time setup
+
+1. **Only merge green pull requests.** Go to *Settings → Rules → Rulesets → New ruleset → Import a ruleset* and choose [`.github/rulesets/protect-main.json`](.github/rulesets/protect-main.json). The ruleset:
+   - requires a pull request for every change to `main`;
+   - requires the **CI result** check to pass with the branch up to date;
+   - blocks force pushes and deleting `main`.
+
+   Rulesets on private repositories need GitHub Pro, Team or Enterprise.
+2. **Coolify resource.** Create a *Docker Compose* resource from this repository, branch `main`, with the compose file `/deploy/docker-compose.yml`.
+   - Fill in the environment variables Coolify lists (see `deploy/.env.example`). Set `HTTP_BIND=127.0.0.1`, so the port does not bypass Coolify's proxy.
+   - Assign your domain to the `frontend` service on port 8080. Coolify's proxy then provides HTTPS.
+   - **Turn off the resource's automatic deployment on push.** GitHub Actions deploys after the tests pass.
+3. **Coolify API token.** In *Keys & Tokens → API tokens*, create a token with the *deploy* permission.
+4. **GitHub environment.** Go to *Settings → Environments → New environment* and name it `production`. Add:
+   - the variables `COOLIFY_URL`, `COOLIFY_RESOURCE_UUID` (from the resource's URL in Coolify) and `APP_URL`;
+   - the secret `COOLIFY_TOKEN`.
+
+   Optionally, add required reviewers there to approve each production deployment.
+
 ## Game and answer engine
 
 - Players ask yes/no questions at `POST /api/game/today/questions`. The current state is at `GET /api/game/today`; the photo at `GET /api/game/today/image` is served only after the player has guessed the person.
