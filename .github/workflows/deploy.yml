@@ -1,0 +1,106 @@
+# After a merge to main: run the full CI again on the merged code, and only if it passes, deploy to the
+# Coolify server, wait for the deployment to finish and smoke-test the live app.
+#
+# Coolify builds and runs deploy/docker-compose.yml from this repository. Its own "auto deploy on push"
+# must be off, so nothing reaches production without passing this pipeline.
+#
+# Settings (repository → Settings → Environments → "production"):
+#   variable COOLIFY_URL            e.g. https://coolify.example.com
+#   variable COOLIFY_RESOURCE_UUID  the UUID of the Guess Who resource in Coolify
+#   variable APP_URL                the public URL of the app, e.g. https://guesswho.example.com
+#   secret   COOLIFY_TOKEN          a Coolify API token with the "deploy" permission
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One deployment at a time, in merge order; never cancel one that has started.
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to Coolify
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    env:
+      COOLIFY_URL: ${{ vars.COOLIFY_URL }}
+      COOLIFY_RESOURCE_UUID: ${{ vars.COOLIFY_RESOURCE_UUID }}
+      COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+      APP_URL: ${{ vars.APP_URL }}
+    steps:
+      - name: Check settings
+        run: |
+          missing=""
+          [ -n "$COOLIFY_URL" ] || missing="$missing COOLIFY_URL"
+          [ -n "$COOLIFY_RESOURCE_UUID" ] || missing="$missing COOLIFY_RESOURCE_UUID"
+          [ -n "$COOLIFY_TOKEN" ] || missing="$missing COOLIFY_TOKEN"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing settings in the 'production' environment:$missing"
+            exit 1
+          fi
+
+      - name: Trigger the deployment
+        id: trigger
+        run: |
+          set -euo pipefail
+          response=$(curl --silent --show-error --fail-with-body \
+            --header "Authorization: Bearer $COOLIFY_TOKEN" \
+            "${COOLIFY_URL%/}/api/v1/deploy?uuid=${COOLIFY_RESOURCE_UUID}&force=false")
+          echo "$response" | jq .
+          deployment=$(echo "$response" | jq -r '.deployments[0].deployment_uuid // empty')
+          if [ -z "$deployment" ]; then
+            echo "::error::Coolify did not start a deployment."
+            exit 1
+          fi
+          echo "deployment=$deployment" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for the deployment
+        env:
+          DEPLOYMENT: ${{ steps.trigger.outputs.deployment }}
+        run: |
+          set -euo pipefail
+          # Coolify builds the images on the server; give it up to 20 minutes.
+          for _ in $(seq 1 120); do
+            status=$(curl --silent --show-error --fail-with-body \
+              --header "Authorization: Bearer $COOLIFY_TOKEN" \
+              "${COOLIFY_URL%/}/api/v1/deployments/${DEPLOYMENT}" | jq -r '.status')
+            echo "Deployment $DEPLOYMENT: $status"
+            case "$status" in
+              finished) exit 0 ;;
+              failed|cancelled*|error) echo "::error::Deployment $status. See its logs in Coolify."; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Timed out waiting for the deployment."
+          exit 1
+
+      - name: Smoke test
+        if: env.APP_URL != ''
+        run: |
+          set -euo pipefail
+          # The containers may still be starting (migrations, seeding) right after Coolify reports success.
+          for _ in $(seq 1 30); do
+            if curl --silent --fail --output /dev/null "${APP_URL%/}/" \
+              && curl --silent --fail --output /dev/null "${APP_URL%/}/api/auth/me"; then
+              echo "The app and its API answer at $APP_URL"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$APP_URL did not answer after the deployment."
+          exit 1
