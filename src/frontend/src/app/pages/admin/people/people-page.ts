@@ -26,8 +26,8 @@ export class PeoplePage {
   protected readonly list = inject(PeopleList);
   protected readonly statusLabels = STATUS_LABELS;
   protected readonly statuses = Object.keys(STATUS_LABELS) as ScheduleStatus[];
-  /** The open dialog: `'new'` adds a person, an id edits that person's accepted names. */
-  protected readonly editing = signal<'new' | string | null>(null);
+  /** The open dialog: `'new'` adds a person, a row edits or deletes that person. */
+  protected readonly editing = signal<'new' | PersonRow | null>(null);
 
   protected readonly columns: readonly TableColumn[] = [
     { key: 'name', label: 'Name', sortKey: 'name' },

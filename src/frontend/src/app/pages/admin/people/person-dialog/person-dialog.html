@@ -54,11 +54,38 @@
         <button type="button" class="primary" (click)="close()">Done</button>
       </div>
     </div>
+  } @else if (confirmingDelete() && person(); as current) {
+    <div class="dialog">
+      <div class="top">
+        <h2 id="person-title" class="section-title">Delete {{ current.displayName }}?</h2>
+        <button class="close" type="button" aria-label="Close" (click)="close()">×</button>
+      </div>
+
+      <p class="warning">
+        This removes {{ current.displayName }} from the catalog, together with the article text and
+        photo stored in S3. It can't be undone.
+      </p>
+
+      @if (error(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+
+      <div class="actions">
+        <button type="button" class="ghost" (click)="cancelDelete()">Keep</button>
+        <button type="button" class="danger" [disabled]="saving()" (click)="delete()">
+          {{ saving() ? 'Deleting…' : 'Delete person' }}
+        </button>
+      </div>
+    </div>
   } @else {
     <form class="dialog" (submit)="$event.preventDefault(); save()">
       <div class="top">
         <h2 id="person-title" class="section-title">
-          {{ isEdit() ? 'Accepted names' : 'Add person from Wikipedia' }}
+          @if (isEdit()) {
+            Edit {{ person()?.displayName ?? 'person' }}
+          } @else {
+            Add person from Wikipedia
+          }
         </h2>
         <button class="close" type="button" aria-label="Close" (click)="close()">×</button>
       </div>
@@ -148,11 +175,41 @@
         <span class="hint">Guesses match any of these names, ignoring case.</span>
       </div>
 
+      @if (isEdit()) {
+        <label class="toggle">
+          <input
+            type="checkbox"
+            name="isActive"
+            [checked]="isActive()"
+            (change)="onActive($event)"
+          />
+          Active
+          <span class="hint">Only active people are picked as the daily puzzle.</span>
+        </label>
+      }
+
       @if (error(); as message) {
         <p class="error" role="alert">{{ message }}</p>
       }
 
       <div class="actions">
+        @if (isEdit()) {
+          <button
+            type="button"
+            class="delete"
+            [disabled]="!person() || scheduled() || saving()"
+            [attr.aria-describedby]="scheduled() ? 'delete-hint' : null"
+            (click)="askDelete()"
+          >
+            Delete…
+          </button>
+          @if (scheduled()) {
+            <span id="delete-hint" class="hint delete-hint">
+              Already used as a daily puzzle, so it stays for the game history. Make it inactive
+              instead.
+            </span>
+          }
+        }
         <button type="button" class="ghost" (click)="close()">Cancel</button>
         <button type="submit" class="primary" [disabled]="!canSave()">
           @if (saving()) {
