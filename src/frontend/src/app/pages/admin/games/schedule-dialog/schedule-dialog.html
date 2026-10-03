@@ -1,0 +1,84 @@
+<app-modal [open]="true" labelledBy="schedule-title" (closed)="close()">
+  <form class="dialog" (submit)="$event.preventDefault(); save()">
+    <div class="top">
+      <h2 id="schedule-title" class="section-title">
+        Person for {{ date() | date: 'EEEE, d MMMM y' }}
+      </h2>
+      <button class="close" type="button" aria-label="Close" (click)="close()">×</button>
+    </div>
+
+    <label class="field">
+      Search playable people
+      <input
+        type="search"
+        placeholder="Name or alias"
+        [value]="candidates.filter().search"
+        (input)="onSearch($event)"
+      />
+    </label>
+
+    <fieldset class="options" [attr.aria-busy]="candidates.status() === 'loading'">
+      <legend class="visually-hidden">Person</legend>
+      @for (person of candidates.items(); track person.id) {
+        <label class="option" [class.checked]="selected() === person.id">
+          <input
+            type="radio"
+            name="person"
+            [value]="person.id"
+            [checked]="selected() === person.id"
+            (change)="selected.set(person.id)"
+          />
+          <span class="option-name">
+            {{ person.displayName }}
+            @if (person.id === currentPersonId()) {
+              <span class="muted">(current)</span>
+            }
+          </span>
+          <span class="option-hint">
+            {{ statusLabels[person.status] }}
+            @if (person.lastPlayed) {
+              · last {{ person.lastPlayed | date: 'd MMM y' }}
+            }
+          </span>
+        </label>
+      } @empty {
+        <p class="muted">
+          {{ candidates.status() === 'loading' ? 'Loading…' : 'No playable person matches.' }}
+        </p>
+      }
+    </fieldset>
+
+    @if (candidates.pageCount() > 1) {
+      <div class="more">
+        <button
+          type="button"
+          class="button"
+          [disabled]="candidates.page() <= 1"
+          (click)="candidates.setPage(candidates.page() - 1)"
+        >
+          Previous
+        </button>
+        <span class="muted">{{ candidates.page() }} / {{ candidates.pageCount() }}</span>
+        <button
+          type="button"
+          class="button"
+          [disabled]="candidates.page() >= candidates.pageCount()"
+          (click)="candidates.setPage(candidates.page() + 1)"
+        >
+          Next
+        </button>
+      </div>
+    }
+
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+
+    <div class="actions">
+      <button type="button" class="ghost" (click)="close()">Cancel</button>
+      <button type="submit" class="primary" [disabled]="!selected() || saving()">
+        {{ saving() ? 'Saving…' : 'Schedule' }}
+      </button>
+    </div>
+  </form>
+</app-modal>

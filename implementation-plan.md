@@ -13,7 +13,7 @@ Decisions confirmed with the user:
 - **Anonymous progress is kept on the server** under an anonymous player-ID cookie. It is merged into the account on sign-up or login.
 - **No "Give up" action.** A day is Solved, Unsolved (played but not solved), or Not played. The calendar's "gave up" color is used for Unsolved.
 
-Assumptions (easy to change): the daily puzzle rolls over at 00:00 UTC. Admin gets API endpoints only; the wireframes have no admin UI. Prod S3 is an external S3-compatible bucket configured through environment variables, because compose has only three containers.
+Assumptions (easy to change): the daily puzzle rolls over at 00:00 UTC. Admin started with API endpoints only (the wireframes have no admin UI); a lazily loaded admin dashboard was added later (see the README). Prod S3 is an external S3-compatible bucket configured through environment variables, because compose has only three containers.
 
 ---
 

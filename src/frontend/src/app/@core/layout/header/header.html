@@ -23,6 +23,11 @@
               (click)="menuOpen.set(false)"
               >My stats</a
             >
+            @if (auth.isAdmin()) {
+              <a class="menu-item" role="menuitem" routerLink="/admin" (click)="menuOpen.set(false)"
+                >Admin dashboard</a
+              >
+            }
             <button class="menu-item" type="button" role="menuitem" (click)="logout()">
               Log out
             </button>

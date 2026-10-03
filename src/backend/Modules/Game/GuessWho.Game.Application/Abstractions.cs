@@ -14,6 +14,8 @@ public interface IGameSessionRepository
     void Remove(GameSession session);
 
     Task<IReadOnlyList<GameResultDto>> ExportResultsAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<DailyGameSummaryDto>> GetDailySummariesAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
 }
 
 public interface IGameUnitOfWork

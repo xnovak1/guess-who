@@ -258,6 +258,20 @@ internal sealed class InMemoryGameSessionRepository : IGameSessionRepository, IG
             .Select(s => new GameResultDto(s.PlayerId, s.PuzzleDate, s.Status == GameStatus.Solved, s.Questions.Count))
             .ToList());
 
+    public Task<IReadOnlyList<DailyGameSummaryDto>> GetDailySummariesAsync(
+        DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<DailyGameSummaryDto>>(Items
+            .Where(s => s.PuzzleDate >= from && s.PuzzleDate <= to && s.Questions.Count > 0)
+            .GroupBy(s => s.PuzzleDate)
+            .OrderBy(g => g.Key)
+            .Select(g =>
+            {
+                var solved = g.Where(s => s.Status == GameStatus.Solved).ToList();
+                return new DailyGameSummaryDto(
+                    g.Key, g.Count(), solved.Count, solved.Count == 0 ? null : Math.Round(solved.Average(s => s.Questions.Count), 1));
+            })
+            .ToList());
+
     public Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken)
     {
         if (FailNextSave)

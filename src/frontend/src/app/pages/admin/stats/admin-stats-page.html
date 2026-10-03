@@ -1,0 +1,157 @@
+@if (error(); as message) {
+  <p class="error" role="alert">
+    {{ message }} <button type="button" class="button" (click)="reload()">Try again</button>
+  </p>
+} @else if (overview.value(); as o) {
+  <section class="block" aria-labelledby="stats-today">
+    <h2 id="stats-today" class="section-title">Today · {{ o.today | date: 'd MMM y' }}</h2>
+    <dl class="cards">
+      <div class="card">
+        <dt class="card-label">Players today</dt>
+        <dd class="card-value">{{ o.todayActivity.players }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">Registered players</dt>
+        <dd class="card-value">{{ o.todayActivity.registered }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">Anonymous players</dt>
+        <dd class="card-value">{{ o.todayActivity.anonymous }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">Solved today</dt>
+        <dd class="card-value">{{ o.todayActivity.solved }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">Avg. questions</dt>
+        <dd class="card-value">{{ o.todayActivity.averageQuestions ?? '–' }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="block" aria-labelledby="stats-players">
+    <h2 id="stats-players" class="section-title">Registered players today</h2>
+    <div class="filters" role="search" aria-label="Filter today's players">
+      <label class="field">
+        Search
+        <input
+          type="search"
+          placeholder="Username"
+          [value]="players.filter().search"
+          (input)="onSearch($event)"
+        />
+      </label>
+      <label class="field">
+        Result
+        <select (change)="onSolved($event)">
+          <option value="">Any</option>
+          <option value="true">Solved</option>
+          <option value="false">Not solved yet</option>
+        </select>
+      </label>
+    </div>
+    <app-data-table
+      caption="Registered players today"
+      emptyText="No registered player matches."
+      [list]="players"
+      [columns]="columns"
+    >
+      <ng-template [appTableCell]="players.items()" let-player let-key="key">
+        @switch (key) {
+          @case ('username') {
+            {{ '@' + player.username }}
+          }
+          @case ('solved') {
+            <span class="badge" [class.yes]="player.solved">{{
+              player.solved ? 'Solved' : 'Playing'
+            }}</span>
+          }
+          @case ('questions') {
+            {{ player.questions }}
+          }
+        }
+      </ng-template>
+    </app-data-table>
+  </section>
+
+  <section class="block" aria-labelledby="stats-trend">
+    <h2 id="stats-trend" class="section-title">
+      Players per day · last {{ o.recentDays.length }} days
+    </h2>
+    <figure class="chart">
+      <div class="plot" role="list" aria-label="Players per day">
+        <span class="axis-max" aria-hidden="true">{{ chart().max }}</span>
+        @for (day of chart().days; track day.date) {
+          <div
+            class="column"
+            role="listitem"
+            tabindex="0"
+            [attr.aria-label]="
+              (day.date | date: 'EEE d MMM') +
+              ': ' +
+              day.players +
+              ' players, ' +
+              day.solved +
+              ' solved'
+            "
+          >
+            <span class="bar" [style.height.%]="day.height"></span>
+            <span class="tooltip" aria-hidden="true">
+              <strong>{{ day.date | date: 'EEE d MMM' }}</strong>
+              {{ day.players }} players · {{ day.solved }} solved
+            </span>
+            <span class="day-label" aria-hidden="true">{{
+              day.labelled ? (day.date | date: 'd/M') : ''
+            }}</span>
+          </div>
+        }
+      </div>
+    </figure>
+  </section>
+
+  <section class="block" aria-labelledby="stats-all">
+    <h2 id="stats-all" class="section-title">Users and all time</h2>
+    <dl class="cards">
+      <div class="card">
+        <dt class="card-label">Registered users</dt>
+        <dd class="card-value">{{ o.users.registered | number }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">New users this week</dt>
+        <dd class="card-value">{{ o.users.newThisWeek | number }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">Players ever</dt>
+        <dd class="card-value">{{ o.allTime.players | number }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">Games played</dt>
+        <dd class="card-value">{{ o.allTime.games | number }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">Win rate</dt>
+        <dd class="card-value">{{ o.allTime.winRate }}%</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="block" aria-labelledby="stats-catalog">
+    <h2 id="stats-catalog" class="section-title">Catalog</h2>
+    <dl class="cards">
+      <div class="card">
+        <dt class="card-label">People</dt>
+        <dd class="card-value">{{ o.catalog.people }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">Playable people</dt>
+        <dd class="card-value">{{ o.catalog.playable }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">Days planned ahead</dt>
+        <dd class="card-value">{{ o.catalog.scheduledAhead }}</dd>
+      </div>
+    </dl>
+  </section>
+} @else {
+  <p class="muted" aria-live="polite">Loading…</p>
+}

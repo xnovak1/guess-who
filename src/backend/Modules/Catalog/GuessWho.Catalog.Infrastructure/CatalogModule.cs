@@ -1,6 +1,7 @@
 using Amazon.S3;
 using GuessWho.Catalog.Application;
 using GuessWho.Catalog.Application.Abstractions;
+using GuessWho.Catalog.Application.Dashboard;
 using GuessWho.Catalog.Infrastructure.Endpoints;
 using GuessWho.Catalog.Infrastructure.Persistence;
 using GuessWho.Catalog.Infrastructure.Seeding;
@@ -40,6 +41,7 @@ public static class CatalogModule
         services.AddScoped<ICatalogUnitOfWork>(provider => provider.GetRequiredService<CatalogDbContext>());
         services.AddScoped<IPersonRepository, PersonRepository>();
         services.AddScoped<IDailyPuzzleRepository, DailyPuzzleRepository>();
+        services.AddScoped<IPersonOverviewReader, PersonOverviewReader>();
         services.AddHealthChecks().AddDbContextCheck<CatalogDbContext>("catalog-db");
 
         // Object storage. Missing settings stop the app at startup instead of failing the first upload.

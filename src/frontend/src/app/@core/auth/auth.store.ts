@@ -14,6 +14,8 @@ import { Credentials, Session, User } from './auth.models';
 
 export type AuthDialog = 'signup' | 'login';
 
+export const ADMIN_ROLE = 'Admin';
+
 interface AuthState {
   readonly user: User | null;
   /** Whether the session has been loaded at least once. */
@@ -45,6 +47,7 @@ export const AuthStore = signalStore(
   }),
   withComputed(({ user }) => ({
     signedIn: computed(() => user() !== null),
+    isAdmin: computed(() => user()?.roles.includes(ADMIN_ROLE) ?? false),
   })),
   withMethods((store, api = inject(AuthApi)) => {
     async function submit(request: Observable<Session>): Promise<boolean> {

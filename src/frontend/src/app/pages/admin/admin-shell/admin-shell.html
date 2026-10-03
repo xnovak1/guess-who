@@ -1,0 +1,22 @@
+<div class="admin">
+  <div class="heading">
+    <h1 class="title">Admin dashboard</h1>
+    <a class="back" routerLink="/">← Game</a>
+  </div>
+
+  <nav class="tabs" aria-label="Admin dashboard">
+    @for (tab of tabs; track tab.path) {
+      <a
+        class="tab"
+        [routerLink]="tab.path"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        >{{ tab.label }}</a
+      >
+    }
+  </nav>
+
+  <div class="page">
+    <router-outlet />
+  </div>
+</div>

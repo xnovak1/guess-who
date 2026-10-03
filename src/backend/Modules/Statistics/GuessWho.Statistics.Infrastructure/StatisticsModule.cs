@@ -31,6 +31,7 @@ public static class StatisticsModule
         services.AddScoped<IPlayerResultStore, PlayerResultStore>();
         services.AddScoped<IStatisticsApi, StatisticsApi>();
         services.AddScoped<StatisticsService>();
+        services.AddScoped<AdminStatisticsService>();
         services.AddHostedService<StatisticsInitializer>();
 
         return services;

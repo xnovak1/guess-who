@@ -1,3 +1,4 @@
+using GuessWho.Catalog.Application.Dashboard;
 using GuessWho.Catalog.Application.Persons;
 using GuessWho.Catalog.Application.Puzzles;
 using GuessWho.Catalog.Contracts;
@@ -13,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<PersonCommands>();
         services.AddScoped<PersonQueries>();
         services.AddScoped<DailyPuzzleService>();
+        services.AddScoped<DashboardService>();
         services.AddScoped<ICatalogApi, CatalogApi>();
 
         return services;

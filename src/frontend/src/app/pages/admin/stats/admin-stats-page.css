@@ -1,0 +1,95 @@
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chart {
+  margin: 0;
+  padding: 16px 16px 30px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-subtle-strong);
+  border-radius: var(--radius-card);
+}
+
+.plot {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  height: 160px;
+  padding-top: 18px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.axis-max {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 11px;
+  color: var(--color-text-faint);
+}
+
+.column {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  outline-offset: 0;
+}
+
+.bar {
+  display: block;
+  width: min(100%, 28px);
+  min-height: 0;
+  border-radius: 4px 4px 0 0;
+  background: var(--color-accent);
+  opacity: 0.85;
+}
+
+.column:hover .bar,
+.column:focus-visible .bar {
+  opacity: 1;
+}
+
+.day-label {
+  position: absolute;
+  bottom: -22px;
+  font-size: 11px;
+  color: var(--color-text-faint);
+  white-space: nowrap;
+}
+
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 1;
+  display: none;
+  padding: 6px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-active-strong);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tooltip strong {
+  display: block;
+  font-weight: 600;
+}
+
+.column:hover .tooltip,
+.column:focus-visible .tooltip {
+  display: block;
+}
+
+.column:first-of-type .tooltip {
+  left: 0;
+}
+
+.column:last-of-type .tooltip {
+  right: 0;
+}
