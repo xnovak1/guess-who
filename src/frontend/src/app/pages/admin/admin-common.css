@@ -93,6 +93,15 @@
   color: var(--color-text-faint);
 }
 
+/* Object storage keys: one click selects the whole key for copying. */
+.object-key {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  user-select: all;
+}
+
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));

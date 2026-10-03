@@ -36,6 +36,7 @@ export class PeoplePage {
     { key: 'active', label: 'Active' },
     { key: 'photo', label: 'Photo' },
     { key: 'knowledge', label: 'Knowledge' },
+    { key: 'folder', label: 'S3 folder' },
   ];
 
   protected onSearch(event: Event): void {
