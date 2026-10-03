@@ -16,7 +16,7 @@ src/
     Shared/                SharedKernel (Result, Error, Entity, IClock)
     Modules/<Module>/      Catalog, Game, Identity, Statistics
                            each split into Domain / Application / Infrastructure / Contracts
-    tests/                 unit, architecture and integration tests
+    tests/                 unit, architecture, integration and (opt-in) performance tests
   aspire/                  .NET Aspire AppHost + ServiceDefaults (local development)
   frontend/                Angular 22 app (@core, @shared, pages)
 deploy/                    Dockerfiles, nginx config and docker compose for deployment
@@ -129,11 +129,13 @@ The LLM provider is configuration only (`AnswerEngine` section):
 
 | Setting | Meaning |
 |---|---|
-| `Provider` | `Fake` (default; keyword matching, no LLM), `OpenAICompatible` (OpenAI, Azure OpenAI `/openai/v1`, OpenRouter, Groq, vLLM, LM Studio, …), `Anthropic`, `Ollama` |
-| `Model` | Model or deployment id, e.g. `gpt-5.1`, `claude-opus-5-5`, `llama3.3` |
-| `Endpoint` | API base URL; needed for non-OpenAI OpenAI-compatible hosts, defaults to `http://localhost:11434` for Ollama |
-| `ApiKey` | Required for OpenAI and Anthropic; optional for self-hosted servers |
-| `TimeoutSeconds`, `MaxOutputTokens`, `Temperature`, `UseJsonSchema` | Tuning; `Temperature` is sent only when set, since some models reject it |
+| `Provider` | `Fake` (default; keyword matching, no LLM), `OpenRouter`, `Jev` (TypeSafe's decision model via OpenRouter), `OpenAICompatible` (OpenAI, Azure OpenAI `/openai/v1`, Groq, vLLM, LM Studio, …), `Anthropic`, `Ollama` |
+| `Model` | Model or deployment id, e.g. `google/gemini-2.5-flash-lite` or `typesafe/jev-1.13` (OpenRouter), `gpt-5.1`, `claude-opus-5-5`, `llama3.3` |
+| `Endpoint` | API base URL; needed for non-OpenAI OpenAI-compatible hosts, defaults to `https://openrouter.ai/api/v1` for OpenRouter, OpenRouter's decisions URL for Jev and `http://localhost:11434` for Ollama |
+| `ApiKey` | Required for OpenAI, Anthropic, OpenRouter and Jev (an OpenRouter key); optional for self-hosted servers |
+| `TimeoutSeconds`, `MaxOutputTokens`, `Temperature`, `ReasoningEffort`, `UseJsonSchema` | Tuning; `Temperature` and `ReasoningEffort` (`None` … `ExtraHigh`) are sent only when set, since some models reject them |
+
+Jev generates no text: it picks `yes`, `no` or `dont_know` with a probability, so its answers never need parsing. Its request is limited to roughly 32k tokens of knowledge text; longer articles fail and are answered *I don't know*.
 
 For local development, put the settings in the AppHost's user-secrets; the AppHost passes them to the backend:
 
@@ -150,6 +152,8 @@ dotnet user-secrets set "Parameters:answer-engine-api-key" "<your key>" --projec
 ```
 
 LLM calls are traced (`GuessWho.Game.AnswerEngine` source), so their latency and token usage show up in the Aspire dashboard. To check a real provider, set `AnswerEngine__Provider`, `AnswerEngine__Model` and `AnswerEngine__ApiKey` as environment variables and run the integration tests; `LiveAnswerEngineTests` then calls the model, which costs money. Otherwise those tests are skipped.
+
+To compare models on accuracy, latency and cost, run the opt-in performance test on Marie Curie's full article; see [src/backend/tests/GuessWho.PerformanceTests/README.md](src/backend/tests/GuessWho.PerformanceTests/README.md). Results go to `perf-results/`.
 
 ## Catalog (famous people)
 

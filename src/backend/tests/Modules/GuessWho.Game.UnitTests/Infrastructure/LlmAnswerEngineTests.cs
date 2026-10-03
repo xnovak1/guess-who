@@ -65,6 +65,7 @@ public sealed class LlmAnswerEngineTests : IDisposable
         var options = _chat.LastOptions.ShouldNotBeNull();
         options.MaxOutputTokens.ShouldBe(321);
         options.Temperature.ShouldBeNull();
+        options.Reasoning.ShouldBeNull();
         var format = options.ResponseFormat.ShouldBeOfType<ChatResponseFormatJson>();
         var schema = format.Schema!.Value.GetRawText();
         schema.ShouldContain("\"enum\"");
@@ -75,11 +76,13 @@ public sealed class LlmAnswerEngineTests : IDisposable
     public async Task OptionalSettings_ArePassedOnlyWhenConfigured()
     {
         _options.Temperature = 0;
+        _options.ReasoningEffort = ReasoningEffort.Low;
         _options.UseJsonSchema = false;
 
         await Engine.AnswerAsync(Request, Ct);
 
         _chat.LastOptions!.Temperature.ShouldBe(0f);
+        _chat.LastOptions.Reasoning!.Effort.ShouldBe(ReasoningEffort.Low);
         _chat.LastOptions.ResponseFormat.ShouldBeNull();
     }
 

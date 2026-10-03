@@ -1,5 +1,6 @@
 using GuessWho.Game.Infrastructure.AnswerEngines;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Configuration;
 
 namespace GuessWho.Game.UnitTests.Infrastructure;
 
@@ -9,6 +10,8 @@ public class ChatClientFactoryTests
     [InlineData(AnswerEngineProvider.OpenAICompatible, "https://openrouter.ai/api/v1", "key")]
     [InlineData(AnswerEngineProvider.OpenAICompatible, null, "key")]
     [InlineData(AnswerEngineProvider.OpenAICompatible, "http://localhost:1234/v1", null)]
+    [InlineData(AnswerEngineProvider.OpenRouter, null, "key")]
+    [InlineData(AnswerEngineProvider.OpenRouter, "https://openrouter.example/api/v1", "key")]
     [InlineData(AnswerEngineProvider.Anthropic, null, "key")]
     [InlineData(AnswerEngineProvider.Ollama, "http://localhost:11434", null)]
     [InlineData(AnswerEngineProvider.Ollama, null, null)]
@@ -23,10 +26,21 @@ public class ChatClientFactoryTests
     }
 
     [Fact]
-    public void FakeProvider_HasNoChatClient()
+    public void OpenRouter_DefaultsToItsOpenAICompatibleEndpoint()
+    {
+        using var client = ChatClientFactory.Create(
+            new AnswerEngineOptions { Provider = AnswerEngineProvider.OpenRouter, Model = "google/gemini-2.5-flash-lite", ApiKey = "k" });
+
+        client.GetService<ChatClientMetadata>()!.ProviderUri.ShouldBe(ChatClientFactory.DefaultOpenRouterEndpoint);
+    }
+
+    [Theory]
+    [InlineData(AnswerEngineProvider.Fake)]
+    [InlineData(AnswerEngineProvider.Jev)]
+    public void ProvidersWithoutChatApi_HaveNoChatClient(AnswerEngineProvider provider)
     {
         Should.Throw<InvalidOperationException>(() =>
-            ChatClientFactory.Create(new AnswerEngineOptions { Provider = AnswerEngineProvider.Fake }));
+            ChatClientFactory.Create(new AnswerEngineOptions { Provider = provider, Model = "m", ApiKey = "k" }));
     }
 }
 
@@ -45,19 +59,24 @@ public class AnswerEngineOptionsValidationTests
     [InlineData(AnswerEngineProvider.OpenAICompatible)]
     [InlineData(AnswerEngineProvider.Anthropic)]
     [InlineData(AnswerEngineProvider.Ollama)]
+    [InlineData(AnswerEngineProvider.OpenRouter)]
+    [InlineData(AnswerEngineProvider.Jev)]
     public void RealProviders_NeedAModel(AnswerEngineProvider provider)
     {
         Validate(new AnswerEngineOptions { Provider = provider, ApiKey = "k" })
             .ShouldContain(f => f.Contains("Model", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void HostedProviders_NeedAKey()
+    [Theory]
+    [InlineData(AnswerEngineProvider.Anthropic)]
+    [InlineData(AnswerEngineProvider.OpenAICompatible)]
+    [InlineData(AnswerEngineProvider.OpenRouter)]
+    [InlineData(AnswerEngineProvider.Jev)]
+    public void HostedProviders_NeedAKey(AnswerEngineProvider provider)
     {
-        Validate(new AnswerEngineOptions { Provider = AnswerEngineProvider.Anthropic, Model = "m" })
+        Validate(new AnswerEngineOptions { Provider = provider, Model = "m" })
             .ShouldContain(f => f.Contains("ApiKey", StringComparison.Ordinal));
-        Validate(new AnswerEngineOptions { Provider = AnswerEngineProvider.OpenAICompatible, Model = "m" })
-            .ShouldContain(f => f.Contains("ApiKey", StringComparison.Ordinal));
+        Validate(new AnswerEngineOptions { Provider = provider, Model = "m", ApiKey = "k" }).ShouldBeEmpty();
     }
 
     [Fact]
@@ -78,6 +97,21 @@ public class AnswerEngineOptionsValidationTests
         options.Endpoint.ShouldBeNull();
         options.ApiKey.ShouldBeNull();
         Validate(options).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("Low", ReasoningEffort.Low)]
+    [InlineData("None", ReasoningEffort.None)]
+    public void ReasoningEffort_BindsFromEnvironmentStyleSettings(string value, ReasoningEffort? expected)
+    {
+        // Docker compose passes unset variables as empty strings.
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["AnswerEngine:ReasoningEffort"] = value })
+            .Build();
+
+        configuration.GetSection(AnswerEngineOptions.SectionName).Get<AnswerEngineOptions>()!
+            .ReasoningEffort.ShouldBe(expected);
     }
 
     [Theory]

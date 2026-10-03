@@ -37,6 +37,7 @@
   <Folder Name="/tests/">
     <Project Path="src/backend/tests/GuessWho.ArchitectureTests/GuessWho.ArchitectureTests.csproj" />
     <Project Path="src/backend/tests/GuessWho.IntegrationTests/GuessWho.IntegrationTests.csproj" />
+    <Project Path="src/backend/tests/GuessWho.PerformanceTests/GuessWho.PerformanceTests.csproj" />
     <Project Path="src/backend/tests/GuessWho.SharedKernel.UnitTests/GuessWho.SharedKernel.UnitTests.csproj" />
     <Project Path="src/backend/tests/Modules/GuessWho.Catalog.UnitTests/GuessWho.Catalog.UnitTests.csproj" />
     <Project Path="src/backend/tests/Modules/GuessWho.Game.UnitTests/GuessWho.Game.UnitTests.csproj" />
