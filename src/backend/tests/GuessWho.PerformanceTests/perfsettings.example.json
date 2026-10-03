@@ -1,0 +1,15 @@
+{
+  "Performance": {
+    "Enabled": true,
+    "Repeat": 1,
+    "Label": ""
+  },
+  "AnswerEngine": {
+    "Provider": "OpenRouter",
+    "Model": "google/gemini-2.5-flash-lite",
+    "ApiKey": "sk-or-...",
+    "ReasoningEffort": null,
+    "UseJsonSchema": true,
+    "TimeoutSeconds": 30
+  }
+}

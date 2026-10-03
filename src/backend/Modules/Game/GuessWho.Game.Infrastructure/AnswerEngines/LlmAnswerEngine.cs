@@ -45,6 +45,7 @@ internal sealed partial class LlmAnswerEngine(
         {
             MaxOutputTokens = settings.MaxOutputTokens,
             Temperature = settings.Temperature,
+            Reasoning = settings.ReasoningEffort is { } effort ? new ReasoningOptions { Effort = effort } : null,
             ResponseFormat = settings.UseJsonSchema
                 ? ChatResponseFormat.ForJsonSchema(AnswerSchema, "yes_no_answer", "The answer to the player's question.")
                 : null,

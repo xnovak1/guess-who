@@ -18,3 +18,7 @@ TestResults/
 # OS
 .DS_Store
 Thumbs.db
+
+# Answer engine performance test: results and local settings (API keys)
+perf-results/
+perfsettings.local.json

@@ -49,6 +49,8 @@ services:
       AnswerEngine__Model: ${ANSWER_ENGINE_MODEL:-}
       AnswerEngine__Endpoint: ${ANSWER_ENGINE_ENDPOINT:-}
       AnswerEngine__ApiKey: ${ANSWER_ENGINE_API_KEY:-}
+      AnswerEngine__ReasoningEffort: ${ANSWER_ENGINE_REASONING_EFFORT:-}
+      AnswerEngine__UseJsonSchema: ${ANSWER_ENGINE_USE_JSON_SCHEMA:-true}
       RateLimiting__QuestionsPerMinute: ${QUESTIONS_PER_MINUTE:-30}
       RateLimiting__AuthAttemptsPerMinute: ${AUTH_ATTEMPTS_PER_MINUTE:-10}
     volumes:

@@ -44,7 +44,8 @@ jobs:
 
       # Unit, architecture and integration tests. The integration tests start PostgreSQL 18 and MinIO
       # with Testcontainers (Docker is available on GitHub's Ubuntu runners). The live LLM tests skip
-      # themselves because no AnswerEngine settings are configured here.
+      # themselves because no AnswerEngine settings are configured here, and so does the opt-in
+      # answer-engine performance test (Performance__Enabled is not set).
       - name: Test
         run: dotnet test --solution GuessWho.slnx --configuration Release --no-build
 

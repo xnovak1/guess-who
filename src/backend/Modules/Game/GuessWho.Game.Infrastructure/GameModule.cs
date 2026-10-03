@@ -51,13 +51,21 @@ public static class GameModule
                 .UseOpenTelemetry(provider.GetService<ILoggerFactory>(), AnswerEngineTelemetrySource)
                 .Build(provider));
         services.AddSingleton<IAnswerEngine>(provider =>
-            provider.GetRequiredService<IOptions<AnswerEngineOptions>>().Value.Provider == AnswerEngineProvider.Fake
-                ? new FakeAnswerEngine()
-                : new LlmAnswerEngine(
+            provider.GetRequiredService<IOptions<AnswerEngineOptions>>().Value.Provider switch
+            {
+                AnswerEngineProvider.Fake => new FakeAnswerEngine(),
+                AnswerEngineProvider.Jev => new JevAnswerEngine(
+                    // Its own client: the engine applies its own timeout, and a retrying handler would multiply it.
+                    new HttpClient { Timeout = Timeout.InfiniteTimeSpan },
+                    provider.GetRequiredService<IOptions<AnswerEngineOptions>>(),
+                    provider.GetRequiredService<IClock>(),
+                    provider.GetRequiredService<ILogger<JevAnswerEngine>>()),
+                _ => new LlmAnswerEngine(
                     provider.GetRequiredService<IChatClient>(),
                     provider.GetRequiredService<IOptions<AnswerEngineOptions>>(),
                     provider.GetRequiredService<IClock>(),
-                    provider.GetRequiredService<ILogger<LlmAnswerEngine>>()));
+                    provider.GetRequiredService<ILogger<LlmAnswerEngine>>()),
+            });
 
         services.AddHostedService<GameInitializer>();
 

@@ -23,6 +23,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="GuessWho.Game.UnitTests" />
     <InternalsVisibleTo Include="GuessWho.IntegrationTests" />
+    <InternalsVisibleTo Include="GuessWho.PerformanceTests" />
   </ItemGroup>
 
 </Project>

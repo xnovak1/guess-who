@@ -25,6 +25,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="GuessWho.Catalog.UnitTests" />
     <InternalsVisibleTo Include="GuessWho.IntegrationTests" />
+    <InternalsVisibleTo Include="GuessWho.PerformanceTests" />
   </ItemGroup>
 
 </Project>
