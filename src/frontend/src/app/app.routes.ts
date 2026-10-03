@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { adminGuard } from '@core/auth/admin.guard';
 import { authGuard } from '@core/auth/auth.guard';
 
 export const routes: Routes = [
@@ -42,6 +43,12 @@ export const routes: Routes = [
           import('./pages/account/password-page/password-page').then((m) => m.PasswordPage),
       },
     ],
+  },
+  {
+    // canMatch: the admin code is downloaded only after the guard lets an admin through.
+    path: 'admin',
+    canMatch: [adminGuard],
+    loadChildren: () => import('./pages/admin/admin.routes').then((m) => m.adminRoutes),
   },
   { path: '**', redirectTo: '' },
 ];

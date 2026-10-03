@@ -54,6 +54,7 @@
 
 .menu-item {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   text-decoration: none;
   width: 100%;

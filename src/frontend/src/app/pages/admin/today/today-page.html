@@ -1,0 +1,94 @@
+@if (error(); as message) {
+  <p class="error" role="alert">
+    {{ message }} <button type="button" class="button" (click)="today.reload()">Try again</button>
+  </p>
+} @else if (today.value(); as day) {
+  <section class="person" aria-labelledby="today-name">
+    <div class="photo-frame">
+      @if (day.person?.hasImage) {
+        <img class="photo" [src]="api.imageUrl(day.person!.id)" [alt]="day.person!.displayName" />
+      } @else {
+        <span class="no-photo" aria-hidden="true">?</span>
+      }
+    </div>
+
+    <div class="details">
+      <span class="eyebrow">{{ day.date | date: 'EEEE, d MMMM y' }}</span>
+      @if (day.person; as person) {
+        <h2 id="today-name" class="name">{{ person.displayName }}</h2>
+        @if (person.aliases.length) {
+          <p class="aliases">Also accepted: {{ person.aliases.join(', ') }}</p>
+        }
+
+        <dl class="facts">
+          <div>
+            <dt>Wikipedia</dt>
+            <dd>
+              <a [href]="person.wikipediaUrl" target="_blank" rel="noopener"
+                >{{ person.wikipediaLanguage }}: {{ person.wikipediaTitle }}</a
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>Knowledge</dt>
+            <dd>
+              @if (person.knowledge; as knowledge) {
+                {{ knowledge.length | number }} characters · fetched
+                {{ knowledge.fetchedAt | date: 'd MMM y' }}
+              } @else {
+                <span class="badge no">Missing</span>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Photo</dt>
+            <dd>
+              <span class="badge" [class.yes]="person.hasImage" [class.no]="!person.hasImage">{{
+                person.hasImage ? 'Yes' : 'Missing'
+              }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>State</dt>
+            <dd>
+              <span class="badge" [class.yes]="person.isActive" [class.no]="!person.isActive">{{
+                person.isActive ? 'Active' : 'Inactive'
+              }}</span>
+            </dd>
+          </div>
+        </dl>
+      } @else {
+        <h2 id="today-name" class="name">No person today</h2>
+        <p class="aliases">
+          Nobody is ready to be played. Add a person with Wikipedia knowledge, or schedule one in
+          <a routerLink="../games">Games</a>.
+        </p>
+      }
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="today-numbers">
+    <h2 id="today-numbers" class="section-title">So far today</h2>
+    <dl class="cards">
+      <div class="card">
+        <dt class="card-label">Players</dt>
+        <dd class="card-value">{{ day.summary.players }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">Solved</dt>
+        <dd class="card-value">{{ day.summary.solved }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">Solve rate</dt>
+        <dd class="card-value">{{ solveRate() === null ? '–' : solveRate() + '%' }}</dd>
+      </div>
+      <div class="card">
+        <dt class="card-label">Avg. questions</dt>
+        <dd class="card-value">{{ day.summary.averageQuestions ?? '–' }}</dd>
+      </div>
+    </dl>
+    <a class="more" routerLink="../stats">Who played today →</a>
+  </section>
+} @else {
+  <p class="muted" aria-live="polite">Loading…</p>
+}

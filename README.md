@@ -204,6 +204,29 @@ The backend applies migrations on startup; turn this off with `Database:MigrateO
 - A streak counts consecutive solved days; today stays open until it is over. The percentile compares you with every player who solved in the period, anonymous players included. The leaderboard lists registered players only, with shared ranks for equal scores.
 - In the app, signed-in players reach these pages from the account menu (`/account/stats`), alongside Profile and Change password.
 
+## Admin dashboard
+
+Admins open **Admin dashboard** from the account menu (`/admin`). The route uses a `canMatch` guard, so the dashboard's code is only downloaded for users with the `Admin` role. It has four tabs:
+
+| Tab | Shows |
+|---|---|
+| Today | Today's person (photo, aliases, Wikipedia, knowledge) and today's players, solves and average questions |
+| People | Every person with their schedule status (today / planned / played / not assigned), last played and next planned date, times played, playable, active, photo, knowledge |
+| Games | Today first, then the upcoming days (the next 30 plus any later scheduled day); past days with a toggle. Players, solved, solve rate, average questions. Upcoming days can be assigned a person |
+| Statistics | Players today (registered vs. anonymous) and which registered players played, players per day over the last 14 days, registered users, all-time totals and catalog size |
+
+All tables are paged, sorted and filtered on the server. Admin-only endpoints (`page`, `pageSize`, `sort`, `desc` plus per-list filters):
+
+| Method & path | Purpose |
+|---|---|
+| `GET /api/catalog/admin/dashboard/today` | Today's puzzle (resolved like the first game of the day) and its summary |
+| `GET /api/catalog/admin/dashboard/persons` | People overview; filters `search`, `status`, `active`, `playable` |
+| `GET /api/catalog/admin/dashboard/games` | Game days; filters `includePast`, `search`, `from`, `to` |
+| `GET /api/stats/admin/overview` | Key figures for the Statistics tab |
+| `GET /api/stats/admin/today/players` | Registered players of today; filters `search`, `solved` |
+
+Screenshots: [docs/screenshots/admin](docs/screenshots/admin).
+
 ## Tests
 
 Backend (unit, architecture, and integration tests; the integration tests start PostgreSQL and MinIO containers, so Docker must be running):

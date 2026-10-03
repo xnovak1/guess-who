@@ -1,0 +1,104 @@
+<div class="filters" role="search" aria-label="Filter people">
+  <label class="field">
+    Search
+    <input
+      type="search"
+      placeholder="Name or alias"
+      [value]="list.filter().search"
+      (input)="onSearch($event)"
+    />
+  </label>
+  <label class="field">
+    Status
+    <select (change)="onStatus($event)">
+      <option value="">Any</option>
+      @for (status of statuses; track status) {
+        <option [value]="status" [selected]="list.filter().status === status">
+          {{ statusLabels[status] }}
+        </option>
+      }
+    </select>
+  </label>
+  <label class="field">
+    Playable
+    <select (change)="onFlag('playable', $event)">
+      <option value="">Any</option>
+      <option value="true">Yes</option>
+      <option value="false">No</option>
+    </select>
+  </label>
+  <label class="field">
+    Active
+    <select (change)="onFlag('active', $event)">
+      <option value="">Any</option>
+      <option value="true">Yes</option>
+      <option value="false">No</option>
+    </select>
+  </label>
+</div>
+
+<app-data-table
+  caption="People"
+  emptyText="No person matches these filters."
+  [list]="list"
+  [columns]="columns"
+>
+  <ng-template [appTableCell]="list.items()" let-person let-key="key">
+    @switch (key) {
+      @case ('name') {
+        <strong>{{ person.displayName }}</strong>
+        @if (person.aliases.length) {
+          <span class="sub">{{ person.aliases.join(', ') }}</span>
+        }
+      }
+      @case ('status') {
+        <span
+          class="badge"
+          [class.today]="person.status === 'Today'"
+          [class.planned]="person.status === 'Planned'"
+          [class.yes]="person.status === 'Played'"
+          >{{ statusLabels[person.status] }}</span
+        >
+      }
+      @case ('lastPlayed') {
+        @if (person.lastPlayed) {
+          {{ person.lastPlayed | date: 'd MMM y' }}
+        } @else {
+          <span class="muted">–</span>
+        }
+      }
+      @case ('nextPlanned') {
+        @if (person.nextPlanned) {
+          {{ person.nextPlanned | date: 'd MMM y' }}
+        } @else {
+          <span class="muted">–</span>
+        }
+      }
+      @case ('timesPlayed') {
+        {{ person.timesPlayed }}
+      }
+      @case ('playable') {
+        <span class="badge" [class.yes]="person.isPlayable" [class.no]="!person.isPlayable">{{
+          person.isPlayable ? 'Yes' : 'No'
+        }}</span>
+      }
+      @case ('active') {
+        {{ person.isActive ? 'Yes' : 'No' }}
+      }
+      @case ('photo') {
+        @if (person.hasImage) {
+          Yes
+        } @else {
+          <span class="muted">Missing</span>
+        }
+      }
+      @case ('knowledge') {
+        @if (person.knowledgeFetchedAt) {
+          {{ person.knowledgeFetchedAt | date: 'd MMM y' }}
+        } @else {
+          <span class="muted">Missing</span>
+        }
+      }
+    }
+  </ng-template>
+</app-data-table>

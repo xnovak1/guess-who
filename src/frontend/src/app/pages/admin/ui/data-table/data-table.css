@@ -1,0 +1,159 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-border-subtle-strong);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-raised);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-label);
+  transition: opacity 120ms;
+}
+
+.table.stale {
+  opacity: 0.55;
+}
+
+th,
+td {
+  padding: 10px 14px;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+th {
+  font-size: var(--text-meta);
+  font-weight: 500;
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.end {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+td {
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr:hover td {
+  background: var(--color-surface);
+}
+
+tr.highlight td {
+  background: var(--color-accent-tint);
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sort:hover,
+.sort.sorted {
+  color: var(--color-text);
+}
+
+.sort-icon {
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+.sorted .sort-icon {
+  opacity: 1;
+  color: var(--color-accent);
+}
+
+.message {
+  padding: 28px 14px;
+  text-align: center;
+  color: var(--color-text-faint);
+  white-space: normal;
+}
+
+.link {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.inline-error {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-no);
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 18px;
+  font-size: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+select {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.range,
+.page-of {
+  font-variant-numeric: tabular-nums;
+}
+
+.pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.page-button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.page-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

@@ -1,0 +1,154 @@
+/* Shared by the admin tab pages: filter bars, form controls, badges and stat cards. */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-block);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.field input,
+.field select {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  font-size: var(--text-label);
+  color: var(--color-text);
+  color-scheme: dark;
+}
+
+.field input[type='search'] {
+  width: 240px;
+  max-width: 100%;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  font-size: var(--text-label);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-accent);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-meta);
+  font-weight: 500;
+  background: var(--color-surface-active);
+  color: var(--color-text-muted);
+}
+
+.badge.today {
+  background: var(--color-accent-tint);
+  color: var(--color-accent);
+}
+
+.badge.planned {
+  background: oklch(0.75 0.12 250 / 0.14);
+  color: oklch(0.8 0.1 250);
+}
+
+.badge.yes {
+  background: var(--color-yes-tint);
+  color: var(--color-yes);
+}
+
+.badge.no {
+  background: var(--color-no-tint);
+  color: var(--color-no);
+}
+
+.muted {
+  color: var(--color-text-faint);
+}
+
+.sub {
+  display: block;
+  font-size: var(--text-meta);
+  color: var(--color-text-faint);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 14px 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-subtle-strong);
+  border-radius: var(--radius-card);
+}
+
+.card-value {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-label {
+  font-size: var(--text-meta);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text-muted);
+}
+
+.section-title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  font-size: var(--text-meta);
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--color-border-focus);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-no);
+  font-size: var(--text-label);
+}

@@ -1,0 +1,109 @@
+<div class="scroll" [attr.aria-busy]="list().status() === 'loading'">
+  <table class="table" [class.stale]="list().status() === 'loading' && list().items().length > 0">
+    <caption class="visually-hidden">
+      {{
+        caption()
+      }}
+    </caption>
+    <thead>
+      <tr>
+        @for (column of columns(); track column.key) {
+          <th scope="col" [class.end]="column.align === 'end'" [attr.aria-sort]="ariaSort(column)">
+            @if (column.sortKey; as sortKey) {
+              <button
+                type="button"
+                class="sort"
+                [class.sorted]="isSorted(column)"
+                (click)="list().toggleSort(sortKey)"
+              >
+                {{ column.label }}
+                <span class="sort-icon" aria-hidden="true">{{
+                  isSorted(column) ? (list().desc() ? '↓' : '↑') : '↕'
+                }}</span>
+              </button>
+            } @else {
+              {{ column.label }}
+            }
+          </th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of list().items(); track $index) {
+        <tr [class.highlight]="isHighlighted(row)">
+          @for (column of columns(); track column.key) {
+            <td [class.end]="column.align === 'end'">
+              <ng-container
+                [ngTemplateOutlet]="cell().template"
+                [ngTemplateOutletContext]="{ $implicit: row, key: column.key }"
+              />
+            </td>
+          }
+        </tr>
+      } @empty {
+        <tr>
+          <td class="message" [attr.colspan]="columns().length">
+            @switch (list().status()) {
+              @case ('loading') {
+                Loading…
+              }
+              @case ('error') {
+                <span role="alert">{{ list().error() }}</span>
+                <button type="button" class="link" (click)="list().reload()">Try again</button>
+              }
+              @default {
+                {{ emptyText() }}
+              }
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+@if (list().status() === 'error' && list().items().length > 0) {
+  <p class="inline-error" role="alert">
+    {{ list().error() }}
+    <button type="button" class="link" (click)="list().reload()">Try again</button>
+  </p>
+}
+
+<nav class="pager" [attr.aria-label]="caption() + ' pages'">
+  <label class="page-size">
+    Rows
+    <select (change)="onPageSize($event)">
+      @for (size of pageSizes; track size) {
+        <option [value]="size" [selected]="size === list().pageSize()">{{ size }}</option>
+      }
+    </select>
+  </label>
+  <span class="range" aria-live="polite">
+    @if (range(); as r) {
+      {{ r.start }}–{{ r.end }} of {{ list().total() }}
+    } @else {
+      0 of {{ list().total() }}
+    }
+  </span>
+  <div class="pages">
+    <button
+      type="button"
+      class="page-button"
+      aria-label="Previous page"
+      [disabled]="list().page() <= 1"
+      (click)="list().setPage(list().page() - 1)"
+    >
+      ‹
+    </button>
+    <span class="page-of">{{ list().page() }} / {{ list().pageCount() }}</span>
+    <button
+      type="button"
+      class="page-button"
+      aria-label="Next page"
+      [disabled]="list().page() >= list().pageCount()"
+      (click)="list().setPage(list().page() + 1)"
+    >
+      ›
+    </button>
+  </div>
+</nav>

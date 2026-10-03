@@ -59,4 +59,29 @@ describe('Header', () => {
     expect(auth.user()).toBeNull();
     expect(element.querySelector('.pill')?.textContent?.trim()).toBe('Log in');
   });
+
+  it('links admins to the admin dashboard', async () => {
+    const { fixture, element } = await render({
+      id: '1',
+      username: 'boss',
+      roles: ['Admin', 'User'],
+    });
+
+    element.querySelector<HTMLButtonElement>('.pill')!.click();
+    await fixture.whenStable();
+
+    const links = [...element.querySelectorAll('a[role="menuitem"]')].map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(links).toEqual(['/account/stats', '/admin']);
+  });
+
+  it('shows no admin link to other players', async () => {
+    const { fixture, element } = await render({ id: '1', username: 'jane_doe', roles: ['User'] });
+
+    element.querySelector<HTMLButtonElement>('.pill')!.click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('a[href="/admin"]')).toBeNull();
+  });
 });

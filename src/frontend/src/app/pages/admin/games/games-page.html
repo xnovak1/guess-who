@@ -1,0 +1,87 @@
+<div class="filters" role="search" aria-label="Filter games">
+  <label class="field">
+    Person
+    <input
+      type="search"
+      placeholder="Name"
+      [value]="list.filter().search"
+      (input)="onSearch($event)"
+    />
+  </label>
+  <label class="field">
+    From
+    <input type="date" [value]="list.filter().from ?? ''" (change)="onDate('from', $event)" />
+  </label>
+  <label class="field">
+    To
+    <input type="date" [value]="list.filter().to ?? ''" (change)="onDate('to', $event)" />
+  </label>
+  <label class="toggle">
+    <input type="checkbox" [checked]="list.filter().includePast" (change)="onPast($event)" />
+    Show past days
+  </label>
+</div>
+
+<app-data-table
+  caption="Game days"
+  emptyText="No game day matches these filters."
+  [list]="list"
+  [columns]="columns"
+  [highlight]="isToday"
+>
+  <ng-template [appTableCell]="list.items()" let-day let-key="key">
+    @switch (key) {
+      @case ('date') {
+        {{ day.date | date: 'EEE d MMM y' }}
+        @if (day.state === 'Today') {
+          <span class="badge today">Today</span>
+        }
+      }
+      @case ('person') {
+        @if (day.personName) {
+          {{ day.personName }}
+        } @else if (day.state === 'Past') {
+          <span class="muted">–</span>
+        } @else {
+          <span class="muted">Picked automatically</span>
+        }
+      }
+      @case ('players') {
+        @if (day.state === 'Upcoming') {
+          <span class="muted">–</span>
+        } @else {
+          {{ day.players }}
+        }
+      }
+      @case ('solved') {
+        @if (day.state === 'Upcoming') {
+          <span class="muted">–</span>
+        } @else {
+          {{ day.solved }}
+        }
+      }
+      @case ('solveRate') {
+        {{ day.solveRate === null ? '–' : day.solveRate + '%' }}
+      }
+      @case ('averageQuestions') {
+        {{ day.averageQuestions ?? '–' }}
+      }
+      @case ('actions') {
+        @if (canSchedule(day)) {
+          <button type="button" class="button" (click)="scheduling.set(day)">
+            {{ day.personId ? 'Change' : 'Assign' }}
+          </button>
+        }
+      }
+    }
+  </ng-template>
+</app-data-table>
+
+@if (scheduling(); as day) {
+  <app-schedule-dialog
+    [date]="day.date"
+    [currentPersonId]="day.personId"
+    (closed)="scheduling.set(null)"
+    (scheduled)="onScheduled()"
+  />
+}
