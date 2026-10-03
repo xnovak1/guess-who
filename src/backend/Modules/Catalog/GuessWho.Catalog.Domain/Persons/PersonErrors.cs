@@ -19,6 +19,12 @@ public static class PersonErrors
     public static readonly Error WikipediaTitleInvalid = Error.Validation(
         "person.wikipedia_title_invalid", "Wikipedia title is empty or contains characters not allowed in titles.");
 
+    public static readonly Error WikipediaUrlInvalid = Error.Validation(
+        "person.wikipedia_url_invalid", "Paste the link of a Wikipedia article, such as https://en.wikipedia.org/wiki/Marie_Curie.");
+
+    public static readonly Error AlreadyExists = Error.Conflict(
+        "person.already_exists", "A person with this Wikipedia article is already in the catalog.");
+
     public static readonly Error NotFound = Error.NotFound("person.not_found", "The person does not exist.");
 
     public static readonly Error KnowledgeMissing = Error.NotFound(

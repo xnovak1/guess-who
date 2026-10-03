@@ -11,6 +11,15 @@ public sealed record PersonInput(
     string WikipediaTitle,
     bool IsActive = true);
 
+/// <summary>A person to add from a pasted Wikipedia article link.</summary>
+/// <param name="DisplayName">Shown name; when empty, the article title without its disambiguation suffix.</param>
+/// <param name="Aliases">Other names accepted as a correct guess.</param>
+public sealed record PersonFromWikipediaInput(
+    string WikipediaUrl,
+    string? DisplayName = null,
+    IReadOnlyList<string>? Aliases = null,
+    bool IsActive = true);
+
 public sealed record PersonDetails(
     Guid Id,
     string DisplayName,

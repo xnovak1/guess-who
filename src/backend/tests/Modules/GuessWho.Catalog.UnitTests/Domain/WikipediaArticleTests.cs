@@ -45,4 +45,43 @@ public class WikipediaArticleTests
     {
         WikipediaArticle.Create("en", "Marie Curie").Value.Url.ShouldBe(new Uri("https://en.wikipedia.org/wiki/Marie_Curie"));
     }
+
+    [Theory]
+    [InlineData("https://en.wikipedia.org/wiki/Marie_Curie", "en", "Marie_Curie")]
+    [InlineData("  https://en.m.wikipedia.org/wiki/Marie_Curie#Early_life ", "en", "Marie_Curie")]
+    [InlineData("http://cs.wikipedia.org/wiki/Karel_%C4%8Capek", "cs", "Karel_Čapek")]
+    [InlineData("https://simple.wikipedia.org/wiki/Albert_Einstein?oldid=1", "simple", "Albert_Einstein")]
+    [InlineData("https://en.wikipedia.org/w/index.php?title=Prince_(musician)&action=view", "en", "Prince_(musician)")]
+    [InlineData("https://EN.Wikipedia.org/wiki/AC%2FDC", "en", "AC/DC")]
+    public void FromUrl_ReadsLanguageAndTitle(string url, string language, string title)
+    {
+        var article = WikipediaArticle.FromUrl(url);
+
+        article.IsSuccess.ShouldBeTrue();
+        article.Value.Language.ShouldBe(language);
+        article.Value.Title.ShouldBe(title);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Marie Curie")]
+    [InlineData("https://en.wikipedia.org/")]
+    [InlineData("https://en.wikipedia.org/wiki/")]
+    [InlineData("https://en.wikipedia.org.evil.example/wiki/Marie_Curie")]
+    [InlineData("https://www.wikipedia.org/wiki/Marie_Curie")]
+    [InlineData("ftp://en.wikipedia.org/wiki/Marie_Curie")]
+    [InlineData("https://en.wikipedia.org/wiki/Marie%7CCurie")]
+    public void FromUrl_WithoutAnArticleLink_Fails(string url)
+    {
+        WikipediaArticle.FromUrl(url).Error.ShouldBe(PersonErrors.WikipediaUrlInvalid);
+    }
+
+    [Theory]
+    [InlineData("Marie_Curie", "Marie Curie")]
+    [InlineData("Prince_(musician)", "Prince")]
+    [InlineData("Diana,_Princess_of_Wales", "Diana, Princess of Wales")]
+    public void SuggestedName_DropsUnderscoresAndDisambiguation(string title, string expected)
+    {
+        WikipediaArticle.Create("en", title).Value.SuggestedName.ShouldBe(expected);
+    }
 }

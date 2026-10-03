@@ -158,6 +158,7 @@ To compare models on accuracy, latency and cost, run the opt-in performance test
 ## Catalog (famous people)
 
 - Each person links to an English (or other language) Wikipedia article. On create and on refresh, the backend downloads the article through the MediaWiki REST API. It turns the article into plain text: infobox facts first, then the sections, with references, navboxes, media and bibliography removed. The text is stored in S3 as `knowledge/{personId}/{revisionId}.txt`. That text is the only source of truth for answers. People without a photo get the Wikipedia lead image, stored under `images/{personId}/…`.
+- In the admin dashboard's **People** tab, **Add person** takes a pasted Wikipedia link (desktop or mobile, any language edition). The display name defaults to the article title without its disambiguation suffix (`Prince_(musician)` becomes "Prince"). Admins can list other accepted names, and can change them later by clicking a person's name. A guess counts as correct when it matches any accepted name, ignoring case. The same article cannot be added twice.
 - In Development, the backend seeds the 30 people listed in `Catalog.Infrastructure/Seeding/persons.json` in the background on startup (`Catalog:Seed:Enabled`).
 - Each UTC day has one puzzle. A day without a scheduled person gets one chosen and stored on first access: people never used before come first, then those used longest ago.
 - Admin API (`Admin` role), under `/api/catalog/admin`:
@@ -165,6 +166,7 @@ To compare models on accuracy, latency and cost, run the opt-in performance test
 | Method & path | Purpose |
 |---|---|
 | `GET/POST /persons`, `GET/PUT/DELETE /persons/{id}` | Manage people (name, aliases, Wikipedia language + title, active) |
+| `POST /persons/from-wikipedia` | Add a person from an article link (`wikipediaUrl`, optional `displayName`, `aliases`); stores the article text and lead photo in S3 |
 | `PUT /persons/{id}/image` | Upload a photo (raw body, `image/jpeg`, `image/png` or `image/webp`) |
 | `GET /persons/{id}/image`, `GET /persons/{id}/knowledge` | Inspect stored photo / knowledge text |
 | `POST /persons/{id}/knowledge/refresh` | Re-import the latest Wikipedia revision |

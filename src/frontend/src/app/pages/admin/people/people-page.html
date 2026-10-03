@@ -1,40 +1,43 @@
-<div class="filters" role="search" aria-label="Filter people">
-  <label class="field">
-    Search
-    <input
-      type="search"
-      placeholder="Name or alias"
-      [value]="list.filter().search"
-      (input)="onSearch($event)"
-    />
-  </label>
-  <label class="field">
-    Status
-    <select (change)="onStatus($event)">
-      <option value="">Any</option>
-      @for (status of statuses; track status) {
-        <option [value]="status" [selected]="list.filter().status === status">
-          {{ statusLabels[status] }}
-        </option>
-      }
-    </select>
-  </label>
-  <label class="field">
-    Playable
-    <select (change)="onFlag('playable', $event)">
-      <option value="">Any</option>
-      <option value="true">Yes</option>
-      <option value="false">No</option>
-    </select>
-  </label>
-  <label class="field">
-    Active
-    <select (change)="onFlag('active', $event)">
-      <option value="">Any</option>
-      <option value="true">Yes</option>
-      <option value="false">No</option>
-    </select>
-  </label>
+<div class="toolbar">
+  <div class="filters" role="search" aria-label="Filter people">
+    <label class="field">
+      Search
+      <input
+        type="search"
+        placeholder="Name or alias"
+        [value]="list.filter().search"
+        (input)="onSearch($event)"
+      />
+    </label>
+    <label class="field">
+      Status
+      <select (change)="onStatus($event)">
+        <option value="">Any</option>
+        @for (status of statuses; track status) {
+          <option [value]="status" [selected]="list.filter().status === status">
+            {{ statusLabels[status] }}
+          </option>
+        }
+      </select>
+    </label>
+    <label class="field">
+      Playable
+      <select (change)="onFlag('playable', $event)">
+        <option value="">Any</option>
+        <option value="true">Yes</option>
+        <option value="false">No</option>
+      </select>
+    </label>
+    <label class="field">
+      Active
+      <select (change)="onFlag('active', $event)">
+        <option value="">Any</option>
+        <option value="true">Yes</option>
+        <option value="false">No</option>
+      </select>
+    </label>
+  </div>
+  <button type="button" class="add-person" (click)="editing.set('new')">+ Add person</button>
 </div>
 
 <app-data-table
@@ -46,10 +49,19 @@
   <ng-template [appTableCell]="list.items()" let-person let-key="key">
     @switch (key) {
       @case ('name') {
-        <strong>{{ person.displayName }}</strong>
-        @if (person.aliases.length) {
-          <span class="sub">{{ person.aliases.join(', ') }}</span>
-        }
+        <button
+          type="button"
+          class="name"
+          title="Edit accepted names"
+          [attr.aria-label]="'Edit accepted names of ' + person.displayName"
+          (click)="editing.set(person.id)"
+        >
+          <strong>{{ person.displayName }}</strong>
+          <span class="edit" aria-hidden="true">✎</span>
+          @if (person.aliases.length) {
+            <span class="sub">{{ person.aliases.join(', ') }}</span>
+          }
+        </button>
       }
       @case ('status') {
         <span
@@ -107,3 +119,11 @@
     }
   </ng-template>
 </app-data-table>
+
+@if (editing(); as target) {
+  <app-person-dialog
+    [personId]="target === 'new' ? null : target"
+    (closed)="editing.set(null)"
+    (saved)="onSaved()"
+  />
+}

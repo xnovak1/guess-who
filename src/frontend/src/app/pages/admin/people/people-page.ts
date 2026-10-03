@@ -1,10 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { PersonFilter, PersonRow, ScheduleStatus } from '../data/admin.models';
 import { pagedListStore } from '../data/paged-list.store';
 import { DataTable, TableColumn } from '../ui/data-table/data-table';
 import { TableCell } from '../ui/data-table/table-cell';
 import { STATUS_LABELS, parseFlag } from '../ui/labels';
+import { PersonDialog } from './person-dialog/person-dialog';
 
 export const PeopleList = pagedListStore<PersonRow, PersonFilter>({
   filter: { search: '', status: null, active: null, playable: null },
@@ -15,9 +16,9 @@ export const PeopleList = pagedListStore<PersonRow, PersonFilter>({
 /** Every person in the catalog and where they stand in the puzzle schedule. */
 @Component({
   selector: 'app-people-page',
-  imports: [DataTable, TableCell, DatePipe],
+  imports: [DataTable, TableCell, DatePipe, PersonDialog],
   templateUrl: './people-page.html',
-  styleUrls: ['../admin-common.css'],
+  styleUrls: ['../admin-common.css', './people-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [PeopleList],
 })
@@ -25,6 +26,8 @@ export class PeoplePage {
   protected readonly list = inject(PeopleList);
   protected readonly statusLabels = STATUS_LABELS;
   protected readonly statuses = Object.keys(STATUS_LABELS) as ScheduleStatus[];
+  /** The open dialog: `'new'` adds a person, an id edits that person's accepted names. */
+  protected readonly editing = signal<'new' | string | null>(null);
 
   protected readonly columns: readonly TableColumn[] = [
     { key: 'name', label: 'Name', sortKey: 'name' },
@@ -38,6 +41,11 @@ export class PeoplePage {
     { key: 'knowledge', label: 'Knowledge' },
     { key: 'folder', label: 'S3 folder' },
   ];
+
+  protected onSaved(): void {
+    this.editing.set(null);
+    this.list.reload();
+  }
 
   protected onSearch(event: Event): void {
     this.list.setFilter({ search: (event.target as HTMLInputElement).value }, true);

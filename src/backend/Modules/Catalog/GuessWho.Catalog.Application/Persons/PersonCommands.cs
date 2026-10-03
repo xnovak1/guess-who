@@ -43,6 +43,32 @@ public sealed partial class PersonCommands(
         return await ImportAndDescribeAsync(person.Value, cancellationToken);
     }
 
+    /// <summary>
+    /// Adds a person from the link of their Wikipedia article, then stores the article text and its lead photo.
+    /// </summary>
+    public async Task<Result<PersonChangeResult>> CreateFromWikipediaAsync(
+        PersonFromWikipediaInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        var article = WikipediaArticle.FromUrl(input.WikipediaUrl);
+        if (article.IsFailure)
+        {
+            return article.Error;
+        }
+
+        var existing = await persons.ListAsync(cancellationToken);
+        if (existing.Any(p => p.Article == article.Value))
+        {
+            return PersonErrors.AlreadyExists;
+        }
+
+        var displayName = string.IsNullOrWhiteSpace(input.DisplayName) ? article.Value.SuggestedName : input.DisplayName;
+        return await CreateAsync(
+            new PersonInput(displayName, input.Aliases ?? [], article.Value.Language, article.Value.Title, input.IsActive),
+            cancellationToken);
+    }
+
     public async Task<Result<PersonChangeResult>> UpdateAsync(
         Guid personId, PersonInput input, CancellationToken cancellationToken)
     {

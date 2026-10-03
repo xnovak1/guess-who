@@ -57,6 +57,47 @@ public class PersonCommandsTests
     }
 
     [Fact]
+    public async Task CreateFromWikipedia_ReadsTheArticleFromTheLinkAndImportsIt()
+    {
+        _context.ArticleReturns("# Prince\n", revisionId: 7);
+
+        var result = await _context.PersonCommands.CreateFromWikipediaAsync(
+            new PersonFromWikipediaInput("https://en.wikipedia.org/wiki/Prince_(musician)", null, ["Prince Rogers Nelson"]), Ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Person.DisplayName.ShouldBe("Prince");
+        result.Value.Person.Aliases.ShouldBe(["Prince Rogers Nelson"]);
+        result.Value.Person.WikipediaLanguage.ShouldBe("en");
+        result.Value.Person.WikipediaTitle.ShouldBe("Prince_(musician)");
+        result.Value.Person.Knowledge!.RevisionId.ShouldBe(7);
+    }
+
+    [Fact]
+    public async Task CreateFromWikipedia_KeepsAGivenDisplayName()
+    {
+        _context.ArticleReturns("# Marie Curie\n", revisionId: 5);
+
+        var result = await _context.PersonCommands.CreateFromWikipediaAsync(
+            new PersonFromWikipediaInput("https://en.wikipedia.org/wiki/Marie_Curie", "Madame Curie"), Ct);
+
+        result.Value.Person.DisplayName.ShouldBe("Madame Curie");
+        result.Value.Person.Aliases.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateFromWikipedia_RejectsInvalidLinksAndKnownArticles()
+    {
+        _context.ArticleReturns("# Marie Curie\n", revisionId: 5);
+        (await _context.PersonCommands.CreateAsync(Input(), Ct)).IsSuccess.ShouldBeTrue();
+
+        (await _context.PersonCommands.CreateFromWikipediaAsync(new PersonFromWikipediaInput("https://example.com/Marie_Curie"), Ct))
+            .Error.ShouldBe(PersonErrors.WikipediaUrlInvalid);
+        (await _context.PersonCommands.CreateFromWikipediaAsync(new PersonFromWikipediaInput("https://en.m.wikipedia.org/wiki/Marie_Curie"), Ct))
+            .Error.ShouldBe(PersonErrors.AlreadyExists);
+        _context.Persons.Items.ShouldHaveSingleItem();
+    }
+
+    [Fact]
     public async Task Update_ChangesDetailsAndActivity()
     {
         var person = _context.AddPerson();

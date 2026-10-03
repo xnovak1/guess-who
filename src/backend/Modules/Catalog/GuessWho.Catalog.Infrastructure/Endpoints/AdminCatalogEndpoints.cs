@@ -25,6 +25,8 @@ internal static class AdminCatalogEndpoints
         persons.MapGet("/", ListPersons);
         persons.MapGet("/{id:guid}", GetPerson);
         persons.MapPost("/", CreatePerson);
+        persons.MapPost("/from-wikipedia", CreatePersonFromWikipedia)
+            .WithDescription("Adds a person from a Wikipedia article link and imports the article text and lead photo into storage.");
         persons.MapPut("/{id:guid}", UpdatePerson);
         persons.MapDelete("/{id:guid}", DeletePerson);
         persons.MapGet("/{id:guid}/image", GetImage);
@@ -118,6 +120,15 @@ internal static class AdminCatalogEndpoints
         PersonInput input, PersonCommands commands, CancellationToken cancellationToken)
     {
         var result = await commands.CreateAsync(input, cancellationToken);
+        return result.IsSuccess
+            ? TypedResults.Created($"/api/catalog/admin/persons/{result.Value.Person.Id}", result.Value)
+            : result.Error.ToProblem();
+    }
+
+    private static async Task<Results<Created<PersonChangeResult>, ProblemHttpResult>> CreatePersonFromWikipedia(
+        PersonFromWikipediaInput input, PersonCommands commands, CancellationToken cancellationToken)
+    {
+        var result = await commands.CreateFromWikipediaAsync(input, cancellationToken);
         return result.IsSuccess
             ? TypedResults.Created($"/api/catalog/admin/persons/{result.Value.Person.Id}", result.Value)
             : result.Error.ToProblem();
