@@ -83,14 +83,14 @@
         }}</span>
       }
       @case ('active') {
-        {{ person.isActive ? 'Yes' : 'No' }}
+        <span class="badge" [class.yes]="person.isActive" [class.no]="!person.isActive">{{
+          person.isActive ? 'Yes' : 'No'
+        }}</span>
       }
       @case ('photo') {
-        @if (person.hasImage) {
-          Yes
-        } @else {
-          <span class="muted">Missing</span>
-        }
+        <span class="badge" [class.yes]="person.hasImage" [class.no]="!person.hasImage">{{
+          person.hasImage ? 'Yes' : 'No'
+        }}</span>
       }
       @case ('knowledge') {
         @if (person.knowledgeFetchedAt) {

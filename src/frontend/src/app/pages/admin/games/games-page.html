@@ -32,7 +32,7 @@
   <ng-template [appTableCell]="list.items()" let-day let-key="key">
     @switch (key) {
       @case ('date') {
-        {{ day.date | date: 'EEE d MMM y' }}
+        {{ day.date | date: 'd MMM y' }}
         @if (day.state === 'Today') {
           <span class="badge today">Today</span>
         }
