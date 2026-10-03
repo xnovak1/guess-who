@@ -148,6 +148,8 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
@@ -173,7 +175,55 @@
   color: var(--color-on-accent);
 }
 
+.danger {
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-no);
+  color: var(--color-on-accent);
+  font-size: var(--text-label);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Sits at the start of the action row, away from Save. */
+.delete {
+  height: 40px;
+  margin-inline-end: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--color-no);
+  font-size: var(--text-label);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.delete:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.delete-hint {
+  flex: 1 1 100%;
+  order: 1;
+}
+
+.warning {
+  margin: 0;
+  font-size: var(--text-label);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.toggle .hint {
+  margin-inline-start: 4px;
+}
+
 .primary:disabled,
+.danger:disabled,
+.delete:disabled,
 .button:disabled {
   opacity: 0.45;
   cursor: default;

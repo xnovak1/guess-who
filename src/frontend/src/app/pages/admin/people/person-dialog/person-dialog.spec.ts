@@ -126,4 +126,79 @@ describe('PersonDialog', () => {
     await fixture.whenStable();
     expect(saved).toHaveBeenCalled();
   });
+
+  async function renderEdit(scheduled = false) {
+    const fixture = TestBed.createComponent(PersonDialog);
+    fixture.componentRef.setInput('personId', 'p1');
+    fixture.componentRef.setInput('scheduled', scheduled);
+    const deleted = vi.fn();
+    fixture.componentInstance.deleted.subscribe(deleted);
+    fixture.detectChanges();
+    http.expectOne(`${PERSONS}/p1`).flush(prince);
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    return { fixture, root: fixture.nativeElement as HTMLElement, deleted };
+  }
+
+  it('deletes a person after confirming', async () => {
+    const { fixture, root, deleted } = await renderEdit();
+
+    button(root, 'Delete…').click();
+    await fixture.whenStable();
+    expect(root.querySelector('h2')!.textContent).toContain('Delete Prince?');
+    http.expectNone({ method: 'DELETE' });
+
+    button(root, 'Delete person').click();
+    http.expectOne({ method: 'DELETE', url: `${PERSONS}/p1` }).flush(null);
+    await fixture.whenStable();
+    expect(deleted).toHaveBeenCalled();
+  });
+
+  it('goes back to the form when the deletion is not confirmed', async () => {
+    const { fixture, root, deleted } = await renderEdit();
+
+    button(root, 'Delete…').click();
+    await fixture.whenStable();
+    button(root, 'Keep').click();
+    await fixture.whenStable();
+
+    expect(root.querySelector('input[name="displayName"]')).not.toBeNull();
+    expect(deleted).not.toHaveBeenCalled();
+  });
+
+  it('shows why the backend refused to delete', async () => {
+    const { fixture, root, deleted } = await renderEdit();
+
+    button(root, 'Delete…').click();
+    await fixture.whenStable();
+    button(root, 'Delete person').click();
+    http
+      .expectOne({ method: 'DELETE', url: `${PERSONS}/p1` })
+      .flush(
+        { code: 'person.used_in_puzzles', detail: 'The person has been scheduled.' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await fixture.whenStable();
+
+    expect(root.querySelector('[role="alert"]')!.textContent).toContain('has been scheduled');
+    expect(deleted).not.toHaveBeenCalled();
+  });
+
+  it('does not offer deleting people who were scheduled, but lets them be deactivated', async () => {
+    const { fixture, root } = await renderEdit(true);
+
+    expect(button(root, 'Delete…').disabled).toBe(true);
+    expect(root.querySelector('#delete-hint')).not.toBeNull();
+
+    const active = root.querySelector<HTMLInputElement>('input[name="isActive"]')!;
+    expect(active.checked).toBe(false);
+    active.checked = true;
+    active.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    button(root, 'Save').click();
+
+    const request = http.expectOne({ method: 'PUT', url: `${PERSONS}/p1` });
+    expect(request.request.body.isActive).toBe(true);
+    request.flush({ person: prince, import: null, importError: null });
+  });
 });

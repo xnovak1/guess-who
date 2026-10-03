@@ -20,7 +20,7 @@ const MAX_ALIASES = 20;
 
 /**
  * Adds a person from a pasted Wikipedia link (the backend stores the article text and its photo), or, given
- * `personId`, edits the names a guess is accepted under.
+ * `personId`, edits the names a guess is accepted under, whether the person is active, or deletes them.
  */
 @Component({
   selector: 'app-person-dialog',
@@ -32,14 +32,21 @@ const MAX_ALIASES = 20;
 export class PersonDialog implements OnInit {
   /** The person to edit; `null` adds a new one. */
   readonly personId = input<string | null>(null);
+  /** Whether the person was ever a daily puzzle; those are kept for the game history and cannot be deleted. */
+  readonly scheduled = input(false);
   readonly closed = output<void>();
   /** A person was added or changed; the list should reload. */
   readonly saved = output<void>();
+  /** The person was deleted; the list should reload. */
+  readonly deleted = output<void>();
 
   protected readonly url = signal('');
   protected readonly displayName = signal('');
   protected readonly aliases = signal<readonly string[]>([]);
   protected readonly newAlias = signal('');
+  protected readonly isActive = signal(true);
+  /** Showing the delete confirmation instead of the form. */
+  protected readonly confirmingDelete = signal(false);
   protected readonly person = signal<PersonDetails | null>(null);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
@@ -75,6 +82,7 @@ export class PersonDialog implements OnInit {
       this.person.set(person);
       this.displayName.set(person.displayName);
       this.aliases.set(person.aliases);
+      this.isActive.set(person.isActive);
     } catch (error) {
       this.error.set(toApiError(error).message);
     } finally {
@@ -122,6 +130,40 @@ export class PersonDialog implements OnInit {
     this.aliases.update((aliases) => aliases.filter((a) => a !== alias));
   }
 
+  protected onActive(event: Event): void {
+    this.isActive.set((event.target as HTMLInputElement).checked);
+  }
+
+  protected askDelete(): void {
+    this.error.set(null);
+    this.confirmingDelete.set(true);
+  }
+
+  protected cancelDelete(): void {
+    if (!this.saving()) {
+      this.error.set(null);
+      this.confirmingDelete.set(false);
+    }
+  }
+
+  protected async delete(): Promise<void> {
+    const person = this.person();
+    if (!person || this.saving()) {
+      return;
+    }
+
+    this.saving.set(true);
+    this.error.set(null);
+    try {
+      await firstValueFrom(this.api.deletePerson(person.id));
+      this.deleted.emit();
+    } catch (error) {
+      this.error.set(toApiError(error).message);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
   protected close(): void {
     if (this.saving()) {
       return;
@@ -150,7 +192,7 @@ export class PersonDialog implements OnInit {
             aliases: this.aliases(),
             wikipediaLanguage: person.wikipediaLanguage,
             wikipediaTitle: person.wikipediaTitle,
-            isActive: person.isActive,
+            isActive: this.isActive(),
           }),
         );
         this.saved.emit();

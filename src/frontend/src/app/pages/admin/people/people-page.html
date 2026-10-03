@@ -52,9 +52,9 @@
         <button
           type="button"
           class="name"
-          title="Edit accepted names"
-          [attr.aria-label]="'Edit accepted names of ' + person.displayName"
-          (click)="editing.set(person.id)"
+          title="Edit or delete"
+          [attr.aria-label]="'Edit ' + person.displayName"
+          (click)="editing.set(person)"
         >
           <strong>{{ person.displayName }}</strong>
           <span class="edit" aria-hidden="true">✎</span>
@@ -122,8 +122,10 @@
 
 @if (editing(); as target) {
   <app-person-dialog
-    [personId]="target === 'new' ? null : target"
+    [personId]="target === 'new' ? null : target.id"
+    [scheduled]="target !== 'new' && target.status !== 'NotAssigned'"
     (closed)="editing.set(null)"
     (saved)="onSaved()"
+    (deleted)="onSaved()"
   />
 }

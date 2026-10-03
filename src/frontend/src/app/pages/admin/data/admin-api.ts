@@ -111,6 +111,11 @@ export class AdminApi {
     return this.http.put<PersonChangeResult>(`${PERSONS}/${personId}`, input);
   }
 
+  /** Removes the person with their stored article text and photo; refused for people ever scheduled. */
+  deletePerson(personId: string): Observable<void> {
+    return this.http.delete<void>(`${PERSONS}/${personId}`);
+  }
+
   /** URL of a person's photo; served to admins only. */
   imageUrl(personId: string): string {
     return `${PERSONS}/${personId}/image`;
