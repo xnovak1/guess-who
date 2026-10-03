@@ -7,7 +7,11 @@ import {
   GameFilter,
   PageQuery,
   PagedResult,
+  PersonChangeResult,
+  PersonDetails,
   PersonFilter,
+  PersonFromWikipediaInput,
+  PersonInput,
   PersonRow,
   TodayOverview,
   TodayPlayerFilter,
@@ -15,6 +19,7 @@ import {
 } from './admin.models';
 
 const DASHBOARD = '/api/catalog/admin/dashboard';
+const PERSONS = '/api/catalog/admin/persons';
 
 type QueryValue = string | number | boolean | null | undefined;
 
@@ -93,8 +98,21 @@ export class AdminApi {
     return this.http.put<void>(`/api/catalog/admin/puzzles/${date}`, { personId });
   }
 
+  getPerson(personId: string): Observable<PersonDetails> {
+    return this.http.get<PersonDetails>(`${PERSONS}/${personId}`);
+  }
+
+  /** Adds a person and stores the article text and its lead photo in object storage. */
+  addFromWikipedia(input: PersonFromWikipediaInput): Observable<PersonChangeResult> {
+    return this.http.post<PersonChangeResult>(`${PERSONS}/from-wikipedia`, input);
+  }
+
+  updatePerson(personId: string, input: PersonInput): Observable<PersonChangeResult> {
+    return this.http.put<PersonChangeResult>(`${PERSONS}/${personId}`, input);
+  }
+
   /** URL of a person's photo; served to admins only. */
   imageUrl(personId: string): string {
-    return `/api/catalog/admin/persons/${personId}/image`;
+    return `${PERSONS}/${personId}/image`;
   }
 }

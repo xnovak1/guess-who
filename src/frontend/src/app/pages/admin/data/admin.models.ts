@@ -77,6 +77,35 @@ export interface PersonDetails {
   } | null;
 }
 
+/** Adds a person from their Wikipedia article (`POST /api/catalog/admin/persons/from-wikipedia`). */
+export interface PersonFromWikipediaInput {
+  readonly wikipediaUrl: string;
+  /** Empty: the article title without its disambiguation suffix. */
+  readonly displayName: string | null;
+  /** Other names accepted as a correct guess. */
+  readonly aliases: readonly string[];
+}
+
+export interface PersonInput {
+  readonly displayName: string;
+  readonly aliases: readonly string[];
+  readonly wikipediaLanguage: string;
+  readonly wikipediaTitle: string;
+  readonly isActive: boolean;
+}
+
+export interface PersonChangeResult {
+  readonly person: PersonDetails;
+  /** `null` when the import of the article failed; `importError` says why. */
+  readonly import: {
+    readonly revisionId: number;
+    readonly length: number;
+    readonly imageImported: boolean;
+    readonly exceedsRecommendedLength: boolean;
+  } | null;
+  readonly importError: { readonly code: string; readonly description: string } | null;
+}
+
 export interface DaySummary {
   readonly date: string;
   readonly players: number;

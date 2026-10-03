@@ -1,0 +1,48 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.add-person {
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--text-label);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The name opens the accepted names dialog. */
+.name {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.name:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.edit {
+  margin-inline-start: 6px;
+  font-size: var(--text-meta);
+  color: var(--color-text-faint);
+}
+
+.name:hover .edit,
+.name:focus-visible .edit {
+  color: var(--color-accent);
+}

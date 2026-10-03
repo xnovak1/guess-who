@@ -87,6 +87,34 @@ public class CatalogAdminTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task CreatePersonFromWikipedia_StoresArticleTextAndPhoto_AndRejectsTheSameArticleTwice()
+    {
+        var title = UniqueTitle();
+        var url = $"https://en.wikipedia.org/wiki/{title}";
+
+        var response = await _admin.PostAsJsonAsync(
+            $"{Persons}/from-wikipedia", new PersonFromWikipediaInput(url, "Wiki Person", ["W. Person"]), Json, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var created = (await response.Content.ReadFromJsonAsync<PersonChangeResult>(Json, Ct))!;
+        created.Person.WikipediaTitle.ShouldBe(title);
+        created.Person.Aliases.ShouldBe(["W. Person"]);
+        created.Person.IsPlayable.ShouldBeTrue();
+        created.Import!.ImageImported.ShouldBeTrue();
+        (await _admin.GetStringAsync(new Uri($"{Persons}/{created.Person.Id}/knowledge", UriKind.Relative), Ct))
+            .ShouldBe(StubWikipediaClient.ArticleText(title, 100));
+
+        var duplicate = await _admin.PostAsJsonAsync($"{Persons}/from-wikipedia", new PersonFromWikipediaInput(url), Json, Ct);
+        duplicate.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ProblemCodeAsync(duplicate)).ShouldBe("person.already_exists");
+
+        var invalid = await _admin.PostAsJsonAsync(
+            $"{Persons}/from-wikipedia", new PersonFromWikipediaInput("https://example.com/wiki/X"), Json, Ct);
+        invalid.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ProblemCodeAsync(invalid)).ShouldBe("person.wikipedia_url_invalid");
+    }
+
+    [Fact]
     public async Task CreatePerson_WithInvalidTitle_ReturnsValidationProblem()
     {
         var response = await _admin.PostAsJsonAsync(Persons, new PersonInput("X", [], "en", "a|b"), Json, Ct);
