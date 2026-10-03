@@ -57,6 +57,10 @@ public sealed partial class GameApi(
     public Task<IReadOnlyList<GameResultDto>> ExportResultsAsync(CancellationToken cancellationToken) =>
         sessions.ExportResultsAsync(cancellationToken);
 
+    public Task<IReadOnlyList<DailyGameSummaryDto>> GetDailySummariesAsync(
+        DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        sessions.GetDailySummariesAsync(from, to, cancellationToken);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Moved {Count} anonymous game(s) to user {UserId}")]
     private static partial void LogMerged(ILogger logger, int count, Guid userId);
 

@@ -80,6 +80,32 @@ internal sealed class GameSessionRepository(GameDbContext db) : IGameSessionRepo
             .AsNoTracking()
             .Select(s => new GameResultDto(s.PlayerId, s.PuzzleDate, s.Status == GameStatus.Solved, s.Questions.Count))
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<DailyGameSummaryDto>> GetDailySummariesAsync(
+        DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var days = await db.Sessions
+            .AsNoTracking()
+            .Where(s => s.PuzzleDate >= from && s.PuzzleDate <= to && s.Questions.Any())
+            .GroupBy(s => s.PuzzleDate)
+            .Select(g => new
+            {
+                Date = g.Key,
+                Players = g.Count(),
+                Solved = g.Count(s => s.Status == GameStatus.Solved),
+                SolvedQuestions = g.Where(s => s.Status == GameStatus.Solved).Sum(s => s.Questions.Count),
+            })
+            .OrderBy(d => d.Date)
+            .ToListAsync(cancellationToken);
+
+        return days
+            .Select(d => new DailyGameSummaryDto(
+                d.Date,
+                d.Players,
+                d.Solved,
+                d.Solved == 0 ? null : Math.Round((double)d.SolvedQuestions / d.Solved, 1)))
+            .ToList();
+    }
 }
 
 /// <summary>Lets <c>dotnet ef</c> create migrations without starting the application.</summary>

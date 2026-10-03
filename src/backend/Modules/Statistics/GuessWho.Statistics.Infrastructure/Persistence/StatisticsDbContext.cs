@@ -78,6 +78,18 @@ internal sealed class PlayerResultStore(StatisticsDbContext db) : IPlayerResultS
 
         return await query.ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<PlayerDailyResult>> GetRangeAsync(
+        DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        await db.Results.AsNoTracking().Where(r => r.Date >= from && r.Date <= to).ToListAsync(cancellationToken);
+
+    public async Task<ResultTotals> GetTotalsAsync(CancellationToken cancellationToken)
+    {
+        var players = await db.Results.Select(r => r.PlayerId).Distinct().CountAsync(cancellationToken);
+        var games = await db.Results.CountAsync(cancellationToken);
+        var solved = await db.Results.CountAsync(r => r.Solved, cancellationToken);
+        return new ResultTotals(players, games, solved);
+    }
 }
 
 /// <summary>Lets <c>dotnet ef</c> create migrations without starting the application.</summary>

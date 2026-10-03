@@ -1,5 +1,6 @@
 using GuessWho.SharedKernel;
 using GuessWho.SharedKernel.Infrastructure;
+using GuessWho.SharedKernel.Paging;
 using GuessWho.Statistics.Application;
 using GuessWho.Statistics.Domain;
 using Microsoft.AspNetCore.Builder;
@@ -28,7 +29,31 @@ internal static class StatisticsEndpoints
 
         stats.MapGet("/me", GetMine);
         stats.MapGet("/compare", Compare);
+
+        var admin = stats.MapGroup("/admin").RequireAuthorization(Policies.Admin);
+        admin.MapGet("/overview", GetAdminOverview);
+        admin.MapGet("/today/players", ListTodayPlayers)
+            .WithDescription("Registered players who played today. Sort by username, solved or questions.");
     }
+
+    private static async Task<Results<Ok<PagedResult<RegisteredPlayerResult>>, ProblemHttpResult>> ListTodayPlayers(
+        AdminStatisticsService statistics,
+        CancellationToken cancellationToken,
+        int? page = null,
+        int? pageSize = null,
+        string? sort = null,
+        bool? desc = null,
+        string? search = null,
+        bool? solved = null)
+    {
+        var result = await statistics.GetTodayPlayersAsync(
+            new TodayPlayersFilter(search, solved), PageRequest.Create(page, pageSize, sort, desc), cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
+    }
+
+    private static async Task<Ok<AdminOverview>> GetAdminOverview(
+        AdminStatisticsService statistics, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await statistics.GetOverviewAsync(cancellationToken));
 
     private static async Task<Ok<PlayerStats>> GetMine(
         HttpContext http, StatisticsService statistics, CancellationToken cancellationToken) =>

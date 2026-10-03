@@ -55,7 +55,7 @@ internal sealed class CatalogTestContext
 
     public DailyPuzzleService PuzzleService => new(Persons, Puzzles, UnitOfWork, Clock);
 
-    public CatalogApi Api => new(Persons, PuzzleService, Storage);
+    public CatalogApi Api => new(Persons, Puzzles, PuzzleService, Storage);
 
     public Person AddPerson(string name = "Marie Curie", bool playable = true, params string[] aliases)
     {

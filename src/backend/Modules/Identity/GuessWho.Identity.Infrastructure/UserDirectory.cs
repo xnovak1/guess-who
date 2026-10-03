@@ -20,4 +20,11 @@ internal sealed class UserDirectory(UsersDbContext db) : IUserDirectory
             .Where(u => userIds.Contains(u.Id) && u.UserName != null)
             .ToDictionaryAsync(u => u.Id, u => u.UserName!, cancellationToken);
     }
+
+    public async Task<UserCounts> GetCountsAsync(DateTimeOffset newSince, CancellationToken cancellationToken)
+    {
+        var total = await db.Users.CountAsync(cancellationToken);
+        var recent = await db.Users.CountAsync(u => u.CreatedAt >= newSince, cancellationToken);
+        return new UserCounts(total, recent);
+    }
 }

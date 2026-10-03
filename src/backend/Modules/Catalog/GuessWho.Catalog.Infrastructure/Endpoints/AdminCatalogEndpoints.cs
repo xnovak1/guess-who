@@ -1,8 +1,10 @@
+using GuessWho.Catalog.Application.Dashboard;
 using GuessWho.Catalog.Application.Persons;
 using GuessWho.Catalog.Application.Puzzles;
 using GuessWho.Catalog.Contracts;
 using GuessWho.SharedKernel;
 using GuessWho.SharedKernel.Infrastructure;
+using GuessWho.SharedKernel.Paging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -36,6 +38,69 @@ internal static class AdminCatalogEndpoints
         var puzzles = admin.MapGroup("/puzzles");
         puzzles.MapGet("/", ListPuzzles);
         puzzles.MapPut("/{date}", SchedulePuzzle);
+
+        // Read models of the admin dashboard; lists are filtered, sorted and paged on the server.
+        var dashboard = admin.MapGroup("/dashboard");
+        dashboard.MapGet("/today", GetToday);
+        dashboard.MapGet("/persons", ListPersonOverview)
+            .WithDescription("Sort by name, status, lastPlayed, nextPlanned or timesPlayed. Status: NotAssigned, Played, Planned or Today.");
+        dashboard.MapGet("/games", ListGameDays)
+            .WithDescription("Today, the upcoming days and (with includePast) past days. Sort by date, person, players, solved, solveRate or averageQuestions; without a sort, today comes first, then upcoming, then past days.");
+    }
+
+    private static readonly Error InvalidStatus = Error.Validation(
+        "dashboard.invalid_status", "The status must be NotAssigned, Played, Planned or Today.");
+
+    private static async Task<Ok<TodayOverview>> GetToday(DashboardService dashboard, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await dashboard.GetTodayAsync(cancellationToken));
+
+    private static async Task<Results<Ok<PagedResult<PersonOverviewRow>>, ProblemHttpResult>> ListPersonOverview(
+        DashboardService dashboard,
+        CancellationToken cancellationToken,
+        int? page = null,
+        int? pageSize = null,
+        string? sort = null,
+        bool? desc = null,
+        string? search = null,
+        string? status = null,
+        bool? active = null,
+        bool? playable = null)
+    {
+        ScheduleStatus? parsedStatus = null;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!Enum.TryParse<ScheduleStatus>(status, ignoreCase: true, out var value) || !Enum.IsDefined(value))
+            {
+                return InvalidStatus.ToProblem();
+            }
+
+            parsedStatus = value;
+        }
+
+        var result = await dashboard.GetPersonsAsync(
+            new PersonOverviewFilter(search, parsedStatus, active, playable),
+            PageRequest.Create(page, pageSize, sort, desc),
+            cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
+    }
+
+    private static async Task<Results<Ok<PagedResult<GameDayRow>>, ProblemHttpResult>> ListGameDays(
+        DashboardService dashboard,
+        CancellationToken cancellationToken,
+        int? page = null,
+        int? pageSize = null,
+        string? sort = null,
+        bool? desc = null,
+        bool? includePast = null,
+        string? search = null,
+        DateOnly? from = null,
+        DateOnly? to = null)
+    {
+        var result = await dashboard.GetGamesAsync(
+            new GameOverviewFilter(includePast ?? false, search, from, to),
+            PageRequest.Create(page, pageSize, sort, desc),
+            cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
     }
 
     private static async Task<Ok<IReadOnlyList<PersonDetails>>> ListPersons(

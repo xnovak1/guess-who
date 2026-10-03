@@ -17,7 +17,14 @@ public interface ICatalogApi
 
     /// <summary>Display names and aliases of every person in the catalog.</summary>
     Task<IReadOnlyList<string>> GetAllPersonNamesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Size of the catalog and of the puzzle schedule ahead of <paramref name="today"/>.</summary>
+    Task<CatalogSummaryDto> GetSummaryAsync(DateOnly today, CancellationToken cancellationToken);
 }
+
+/// <param name="Playable">Active people with imported knowledge.</param>
+/// <param name="ScheduledAhead">Days after today that already have a person assigned.</param>
+public sealed record CatalogSummaryDto(int People, int Playable, int ScheduledAhead);
 
 /// <param name="Aliases">Alternative names that also count as a correct guess.</param>
 public sealed record PuzzleDto(DateOnly Date, Guid PersonId, string DisplayName, IReadOnlyList<string> Aliases);
