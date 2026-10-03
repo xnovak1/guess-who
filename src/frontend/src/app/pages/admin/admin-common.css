@@ -93,6 +93,18 @@
   color: var(--color-text-faint);
 }
 
+/* Object storage keys: one click selects the whole key for copying. Wraps at a dash (soft, so the
+   copied key stays intact) to keep a full id from pushing wide tables into a sideways scroll. */
+.object-key {
+  display: block;
+  max-width: 19ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--color-text-muted);
+  white-space: normal;
+  user-select: all;
+}
+
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));

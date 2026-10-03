@@ -99,6 +99,11 @@
           <span class="muted">Missing</span>
         }
       }
+      @case ('folder') {
+        <code class="object-key" title="Folder name under images/ and knowledge/">{{
+          person.id
+        }}</code>
+      }
     }
   </ng-template>
 </app-data-table>
