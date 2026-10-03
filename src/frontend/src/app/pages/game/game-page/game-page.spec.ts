@@ -57,7 +57,8 @@ describe('GamePage', () => {
     );
 
     expect(element.querySelector('app-avatar .mystery')).not.toBeNull();
-    expect(element.querySelector('h1')?.textContent).toContain('Ask yes/no questions');
+    expect(element.querySelector('h1')?.textContent).toContain("Who is today's famous person?");
+    expect(element.querySelector('.rules')).toBeNull();
     expect(element.querySelector('app-question-input input')).not.toBeNull();
     expect(element.querySelector('app-question-history .count')?.textContent?.trim()).toBe(
       '4 questions',
@@ -68,6 +69,39 @@ describe('GamePage', () => {
       ['Born before 1970?', "Don't know"],
       ['Is this person alive?', 'Yes'],
     ]);
+  });
+
+  it('explains the rules instead of an empty history before the first question', async () => {
+    const { fixture, element } = await render();
+
+    expect(element.querySelector('.rules app-how-to-play')?.textContent).toContain(
+      'Up to 100 questions.',
+    );
+    expect(element.querySelector('app-question-history')).toBeNull();
+    expect(element.querySelector('.inline-link')).toBeNull();
+
+    type(element, 'Is she a scientist?');
+    submit(element);
+    await fixture.whenStable();
+
+    expect(element.querySelector('.rules')).toBeNull();
+    expect(rows(element)).toEqual([['Is she a scientist?', 'Waiting for the answer']]);
+    http.expectOne('/api/game/today/questions');
+  });
+
+  it('reopens the rules from the "How to play" link once the game is under way', async () => {
+    const { fixture, element } = await render(gameState([['Is she alive?', 'No']]));
+    const dialog = element.querySelector('dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(false);
+
+    element.querySelector<HTMLButtonElement>('.inline-link')!.click();
+    await fixture.whenStable();
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(dialog.textContent).toContain('Guess by asking for a name.');
+
+    dialog.querySelector<HTMLButtonElement>('.rules-dialog .secondary')!.click();
+    await fixture.whenStable();
+    expect(dialog.hasAttribute('open')).toBe(false);
   });
 
   it('asks on submit, shows the pending question, then the answer', async () => {
