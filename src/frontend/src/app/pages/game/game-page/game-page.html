@@ -32,7 +32,17 @@
             </p>
           </div>
         } @else {
-          <h1 class="caption">Today's famous person. Ask yes/no questions.</h1>
+          <div class="headline">
+            <h1 class="title">Who is today's famous person?</h1>
+            <p class="caption">
+              Ask yes/no questions, then guess their name.
+              @if (!firstVisit()) {
+                <button class="inline-link" type="button" (click)="rulesOpen.set(true)">
+                  How to play
+                </button>
+              }
+            </p>
+          </div>
         }
       </div>
 
@@ -66,12 +76,32 @@
         }
       }
 
-      <app-question-history
-        class="history"
-        [questions]="store.questions()"
-        [pendingQuestion]="store.pendingQuestion()"
-      />
+      @if (firstVisit()) {
+        <section class="rules" aria-labelledby="rules-title">
+          <h2 id="rules-title" class="rules-title">How to play</h2>
+          <app-how-to-play [questionLimit]="store.questionLimit()" [signedIn]="auth.signedIn()" />
+        </section>
+      } @else {
+        <app-question-history
+          class="history"
+          [questions]="store.questions()"
+          [pendingQuestion]="store.pendingQuestion()"
+        />
+      }
     </section>
+
+    <app-modal [open]="rulesOpen()" labelledBy="rules-dialog-title" (closed)="rulesOpen.set(false)">
+      <div class="rules-dialog">
+        <div class="rules-dialog-top">
+          <h2 id="rules-dialog-title" class="rules-dialog-title">How to play</h2>
+          <button class="close" type="button" aria-label="Close" (click)="rulesOpen.set(false)">
+            ×
+          </button>
+        </div>
+        <app-how-to-play [questionLimit]="store.questionLimit()" [signedIn]="auth.signedIn()" />
+        <button class="secondary" type="button" (click)="rulesOpen.set(false)">Got it</button>
+      </div>
+    </app-modal>
 
     @if (store.game(); as game) {
       <app-reveal-modal

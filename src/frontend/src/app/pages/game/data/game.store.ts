@@ -61,6 +61,11 @@ export const GameStore = signalStore(
       questions: computed(() => game()?.questions ?? []),
       questionCount: computed(() => game()?.questions.length ?? 0),
       questionsLeft: computed(() => game()?.questionsLeft ?? 0),
+      /** Questions a player may ask a day: those asked plus those left. */
+      questionLimit: computed(() => {
+        const state = game();
+        return state ? state.questions.length + state.questionsLeft : 0;
+      }),
       asking: computed(() => pendingQuestion() !== null),
       canAsk: computed(() => {
         const state = game();

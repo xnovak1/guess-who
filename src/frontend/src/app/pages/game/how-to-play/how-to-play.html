@@ -1,0 +1,36 @@
+<ol class="steps">
+  <li class="step">
+    <span class="number" aria-hidden="true">1</span>
+    <div class="body">
+      <p class="lead">Ask yes/no questions about the hidden person.</p>
+      <p class="answers">
+        The game answers
+        <app-answer-badge answer="Yes" />
+        <app-answer-badge answer="No" />
+        or <app-answer-badge answer="DontKnow" />
+      </p>
+    </div>
+  </li>
+  <li class="step">
+    <span class="number" aria-hidden="true">2</span>
+    <div class="body">
+      <p class="lead">Guess by asking for a name.</p>
+      <p class="detail">
+        Ask “Is it Marie Curie?” — get it <app-answer-badge answer="Correct" /> and their face is
+        revealed.
+      </p>
+    </div>
+  </li>
+  <li class="step">
+    <span class="number" aria-hidden="true">3</span>
+    <div class="body">
+      <p class="lead">One person a day, the same for everyone.</p>
+      <p class="detail">
+        Up to {{ questionLimit() }} questions.
+        @if (!signedIn()) {
+          No account needed — sign up to keep your streak.
+        }
+      </p>
+    </div>
+  </li>
+</ol>

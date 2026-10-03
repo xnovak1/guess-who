@@ -5,7 +5,7 @@ Dark, modern, minimal UI for the daily famous-person guessing game. Mobile-first
 ## Screens
 | ID | Screen | Notes |
 |---|---|---|
-| 1a / 1b | Game (mobile / desktop) | "?" avatar, caption, question input + Ask, history list (newest first). Solved state: avatar shows the face photo + name, input becomes "See your stats". |
+| 1a / 1b | Game (mobile / desktop) | "?" avatar, "Who is today's famous person?" headline + caption, question input + Ask, history list (newest first). Before the first question a "How to play" card (ask, guess the name, one person a day) stands in for the empty history; afterwards a "How to play" link in the caption opens the same rules in a dialog. Solved state: avatar shows the face photo + name, input becomes "See your stats". |
 | 1c / 1d | Correct guess reveal | Modal over the dimmed game. Mobile: stacked. Desktop: photo left, name + stats + actions right. |
 | 1e / 1f | Sign up | Mobile bottom sheet / desktop centered dialog (Esc or × closes). Username, password, repeat password. |
 | 1g | My stats (mobile) | 4 stat cards, questions-to-solve distribution, last 14 days calendar. |
