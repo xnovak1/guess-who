@@ -82,6 +82,9 @@ public sealed class JevAnswerEngineTests : IDisposable
         question.GetProperty("instructions").GetString()!.ShouldContain("untrusted");
         question.GetProperty("instructions").GetString()!.ShouldContain("unknown, not false");
         question.GetProperty("criteria").GetProperty("dont_know").GetString()!.ShouldContain("missing fact is unknown");
+        question.GetProperty("instructions").GetString()!.ShouldContain("A name on its own");
+        question.GetProperty("criteria").GetProperty("no").GetString()!.ShouldContain("a name on its own");
+        question.GetProperty("criteria").GetProperty("dont_know").GetString()!.ShouldContain("not a guess of someone else");
         question.GetProperty("criteria").EnumerateObject().Select(p => p.Name).ShouldBe(["yes", "no", "dont_know"]);
     }
 

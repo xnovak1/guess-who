@@ -51,6 +51,9 @@ public sealed class LlmAnswerEngineTests : IDisposable
         system.ShouldContain("dont_know");
         system.ShouldContain("untrusted");
         system.ShouldContain("does not mention is unknown, not false");
+        system.ShouldContain("A name on its own");
+        system.IndexOf("A name on its own", StringComparison.Ordinal)
+            .ShouldBeLessThan(system.IndexOf("Answer \"dont_know\"", StringComparison.Ordinal));
 
         messages[1].Text.ShouldContain("Did she win a Nobel Prize?");
         messages[1].Text.ShouldNotContain("Marie Curie");
