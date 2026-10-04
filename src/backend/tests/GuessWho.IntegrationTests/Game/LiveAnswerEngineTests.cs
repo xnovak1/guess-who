@@ -14,17 +14,16 @@ namespace GuessWho.IntegrationTests.Game;
 /// </summary>
 public sealed class LiveAnswerEngineTests
 {
+    // The knowledge summary the game sends: the person-summary template filled in from the article.
     private const string Knowledge = """
-        # Marie Curie
-
-        ## Infobox
-        Born: 7 November 1867, Warsaw, Congress Poland, Russian Empire
-        Died: 4 July 1934 (aged 66), Passy, France
-        Awards: Nobel Prize in Physics (1903), Nobel Prize in Chemistry (1911)
-
-        ## Overview
-        Marie Curie was a Polish and naturalised-French physicist and chemist who conducted pioneering
-        research on radioactivity. She was the first woman to win a Nobel Prize.
+        {"full_name":"Marie Salomea Skłodowska-Curie","other_names":["Marie Curie","Madame Curie"],"gender":"female",
+        "is_real_person":true,"is_alive":false,
+        "birth":{"date":"1867-11-07","place":"Warsaw","country":"Poland"},
+        "death":{"date":"1934-07-04","age":66,"place":"Passy","country":"France","cause":"Aplastic anaemia"},
+        "nationalities":["Polish","French"],"occupations":["Physicist","Chemist"],"fields":["Physics","Chemistry"],
+        "known_for":["Pioneering research on radioactivity","First woman to win a Nobel Prize"],
+        "awards_and_honors":[{"name":"Nobel Prize in Physics","year":"1903"},{"name":"Nobel Prize in Chemistry","year":"1911"}],
+        "personal_life":[]}
         """;
 
     private static readonly string[] PersonNames = ["Marie Curie", "Madame Curie"];

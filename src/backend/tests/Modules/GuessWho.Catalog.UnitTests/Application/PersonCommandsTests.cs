@@ -116,12 +116,15 @@ public class PersonCommandsTests
     {
         var person = _context.AddPerson();
         var staleKey = person.Knowledge!.ObjectKey;
+        var staleSummaryKey = person.Summary!.ObjectKey;
         _context.ArticleReturns("# Pierre\n", revisionId: 9);
 
         var result = await _context.PersonCommands.UpdateAsync(person.Id, Input("Pierre Curie", "Pierre_Curie"), Ct);
 
         result.Value.Person.Knowledge!.RevisionId.ShouldBe(9);
+        result.Value.Person.Summary!.RevisionId.ShouldBe(9);
         _context.Storage.Deleted.ShouldContain(staleKey);
+        _context.Storage.Deleted.ShouldContain(staleSummaryKey);
     }
 
     [Fact]
@@ -136,12 +139,13 @@ public class PersonCommandsTests
         var person = _context.AddPerson();
         person.AttachImage(new PersonImage("images/p.jpg", "image/jpeg"));
         var knowledgeKey = person.Knowledge!.ObjectKey;
+        var summaryKey = person.Summary!.ObjectKey;
 
         var result = await _context.PersonCommands.DeleteAsync(person.Id, Ct);
 
         result.IsSuccess.ShouldBeTrue();
         _context.Persons.Items.ShouldBeEmpty();
-        _context.Storage.Deleted.ShouldBe([knowledgeKey, "images/p.jpg"], ignoreOrder: true);
+        _context.Storage.Deleted.ShouldBe([knowledgeKey, summaryKey, "images/p.jpg"], ignoreOrder: true);
     }
 
     [Fact]

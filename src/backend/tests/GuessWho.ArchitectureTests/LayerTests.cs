@@ -50,10 +50,12 @@ public class LayerTests
         result.IsSuccessful.ShouldBeTrue($"Offending types: {ModuleBoundaryTests.Offenders(result)}");
     }
 
-    [Fact]
-    public void GameApplication_IsIndependentOfLlmProviders()
+    [Theory]
+    [InlineData("Game")]
+    [InlineData("Catalog")]
+    public void Application_IsIndependentOfLlmProviders(string module)
     {
-        var application = Modules.TryLoad("Game", "Application");
+        var application = Modules.TryLoad(module, "Application");
         application.ShouldNotBeNull();
 
         var result = Types.InAssembly(application)
@@ -67,6 +69,7 @@ public class LayerTests
     [Theory]
     [InlineData(typeof(SharedKernel.Result))]
     [InlineData(typeof(SharedKernel.Infrastructure.Policies))]
+    [InlineData(typeof(SharedKernel.AI.ChatClientFactory))]
     public void SharedKernel_DoesNotDependOnModules(Type sharedType)
     {
         var result = Types.InAssembly(sharedType.Assembly)

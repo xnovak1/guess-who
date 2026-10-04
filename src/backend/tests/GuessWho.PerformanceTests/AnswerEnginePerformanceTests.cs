@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GuessWho.Catalog.Infrastructure.Summaries;
 using GuessWho.Game.Application;
 using GuessWho.Game.Domain;
 using GuessWho.Game.Infrastructure.AnswerEngines;
@@ -6,7 +7,8 @@ using GuessWho.Game.Infrastructure.AnswerEngines;
 namespace GuessWho.PerformanceTests;
 
 /// <summary>
-/// Evaluates one answer engine configuration on Marie Curie's full Wikipedia article: accuracy against
+/// Evaluates one answer engine configuration on the knowledge summary of Marie Curie's Wikipedia article (what
+/// the game sends, never the full article): accuracy against
 /// expected answers, latency, tokens and cost. It runs every question through the same engine and verifier as
 /// the game and writes the results to <c>perf-results/</c>. It calls a paid API, so it only runs when
 /// <c>Performance__Enabled=true</c>; see this project's README.md.
@@ -18,24 +20,30 @@ public sealed class AnswerEnginePerformanceTests
     [Fact]
     public async Task EvaluateAnswerEngine()
     {
-        var (run, options) = PerformanceSettings.Load();
+        var (run, options, summarizer) = PerformanceSettings.Load();
         if (!run.Enabled)
         {
             Assert.Skip("Set Performance__Enabled=true and the AnswerEngine__* settings to evaluate a model (costs money).");
         }
 
+        // The fake summarizer only passes the start of the article on; a real model would be judged on the wrong text.
+        Assert.True(
+            summarizer.Provider != KnowledgeSummarizerProvider.Fake || options.Provider == AnswerEngineProvider.Fake,
+            "Set the Catalog__Summarizer__* settings: real answer engines are evaluated on a real knowledge summary.");
+
         var cancellationToken = TestContext.Current.CancellationToken;
         var output = TestContext.Current.TestOutputHelper;
         var set = QuestionSet.Load(QuestionFile);
-        var knowledge = await KnowledgeSource.GetAsync(set.Person, cancellationToken);
+        var knowledge = await KnowledgeSource.GetAsync(set.Person, summarizer, cancellationToken);
         var catalogNames = CatalogNames.Load();
 
         var info = new RunInfo(
             DateTimeOffset.Now, options.Provider.ToString(), options.Model, options.Endpoint,
             options.ReasoningEffort?.ToString(), options.Temperature, options.UseJsonSchema, options.MaxOutputTokens,
             options.TimeoutSeconds, run.Label, Math.Max(run.Repeat, 1), set.Person.DisplayName, knowledge.RevisionId,
-            knowledge.Text.Length);
-        output?.WriteLine($"Knowledge: {knowledge.Path} ({knowledge.Text.Length:N0} chars)");
+            knowledge.Text.Length, knowledge.Summarizer, knowledge.ArticleChars);
+        output?.WriteLine(
+            $"Knowledge: {knowledge.Path} ({knowledge.Text.Length:N0} chars, article {knowledge.ArticleChars:N0} chars)");
 
         using var engine = new EngineUnderTest(options);
         var results = new List<QuestionResult>();

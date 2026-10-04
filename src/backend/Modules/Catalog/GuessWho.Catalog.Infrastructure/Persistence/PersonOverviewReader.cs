@@ -20,7 +20,7 @@ internal sealed class PersonOverviewReader(CatalogDbContext db) : IPersonOvervie
 
         if (filter.Playable is { } playable)
         {
-            persons = persons.Where(p => (p.IsActive && p.Knowledge != null) == playable);
+            persons = persons.Where(p => (p.IsActive && p.Knowledge != null && p.Summary != null) == playable);
         }
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
@@ -38,6 +38,7 @@ internal sealed class PersonOverviewReader(CatalogDbContext db) : IPersonOvervie
             p.Aliases,
             p.IsActive,
             HasKnowledge = p.Knowledge != null,
+            HasSummary = p.Summary != null,
             HasImage = p.Image != null,
             KnowledgeFetchedAt = p.Knowledge != null ? (DateTimeOffset?)p.Knowledge.FetchedAt : null,
             LastPlayed = db.DailyPuzzles.Where(d => d.PersonId == p.Id && d.Id <= today).Max(d => (DateOnly?)d.Id),
@@ -83,8 +84,9 @@ internal sealed class PersonOverviewReader(CatalogDbContext db) : IPersonOvervie
                 r.Row.DisplayName,
                 r.Row.Aliases,
                 r.Row.IsActive,
-                r.Row.IsActive && r.Row.HasKnowledge,
+                r.Row.IsActive && r.Row.HasKnowledge && r.Row.HasSummary,
                 r.Row.HasImage,
+                r.Row.HasSummary,
                 r.Row.KnowledgeFetchedAt,
                 r.Status,
                 r.Row.LastPlayed,

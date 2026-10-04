@@ -30,7 +30,8 @@ public sealed record PersonDetails(
     bool IsActive,
     bool IsPlayable,
     bool HasImage,
-    KnowledgeDetails? Knowledge)
+    KnowledgeDetails? Knowledge,
+    SummaryDetails? Summary)
 {
     public static PersonDetails From(Person person)
     {
@@ -46,13 +47,27 @@ public sealed record PersonDetails(
             person.IsActive,
             person.IsPlayable,
             person.Image is not null,
-            person.Knowledge is { } k ? new KnowledgeDetails(k.RevisionId, k.Length, k.FetchedAt) : null);
+            person.Knowledge is { } k ? new KnowledgeDetails(k.RevisionId, k.Length, k.FetchedAt) : null,
+            person.Summary is { } s ? new SummaryDetails(s.RevisionId, s.Length, s.CreatedAt) : null);
     }
 }
 
 public sealed record KnowledgeDetails(long RevisionId, int Length, DateTimeOffset FetchedAt);
 
-public sealed record KnowledgeImportResult(long RevisionId, int Length, bool ImageImported, bool ExceedsRecommendedLength);
+/// <param name="RevisionId">Wikipedia revision the summary was made from; older than the knowledge after a failed refresh.</param>
+public sealed record SummaryDetails(long RevisionId, int Length, DateTimeOffset CreatedAt);
+
+/// <param name="SummaryLength">Characters of the new summary; <c>null</c> when it could not be created.</param>
+/// <param name="SummaryError">Why the summary could not be created; the article itself was stored.</param>
+public sealed record KnowledgeImportResult(
+    long RevisionId,
+    int Length,
+    bool ImageImported,
+    bool ExceedsRecommendedLength,
+    int? SummaryLength = null,
+    Error? SummaryError = null);
+
+public sealed record KnowledgeSummaryResult(long RevisionId, int Length);
 
 /// <summary>Result of creating or updating a person, including the automatic knowledge import.</summary>
 /// <param name="ImportError">Why the knowledge import failed; the person change itself was saved.</param>

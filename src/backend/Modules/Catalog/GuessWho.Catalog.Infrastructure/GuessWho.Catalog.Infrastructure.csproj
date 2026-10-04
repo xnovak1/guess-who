@@ -15,7 +15,13 @@
 
   <ItemGroup>
     <ProjectReference Include="../GuessWho.Catalog.Application/GuessWho.Catalog.Application.csproj" />
+    <ProjectReference Include="../../../Shared/GuessWho.SharedKernel.AI/GuessWho.SharedKernel.AI.csproj" />
     <ProjectReference Include="../../../Shared/GuessWho.SharedKernel.Infrastructure/GuessWho.SharedKernel.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Editable template of the knowledge summaries; Catalog:Summarizer:TemplatePath can point to another file. -->
+    <Content Include="Summaries/person-summary-template.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

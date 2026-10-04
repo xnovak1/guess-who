@@ -1,3 +1,4 @@
+using GuessWho.Catalog.Infrastructure.Summaries;
 using GuessWho.Game.Infrastructure.AnswerEngines;
 using Microsoft.Extensions.Configuration;
 
@@ -5,8 +6,8 @@ namespace GuessWho.PerformanceTests;
 
 /// <summary>
 /// Settings of one evaluation run. Read from <c>perfsettings.local.json</c> next to this project (git-ignored)
-/// and then from environment variables, which win: <c>AnswerEngine__*</c> as in the app, plus
-/// <c>Performance__*</c> for the run itself.
+/// and then from environment variables, which win: <c>AnswerEngine__*</c> and <c>Catalog__Summarizer__*</c> as in
+/// the app, plus <c>Performance__*</c> for the run itself.
 /// </summary>
 internal sealed class PerformanceSettings
 {
@@ -24,7 +25,7 @@ internal sealed class PerformanceSettings
     /// <summary>Where results go; defaults to <c>perf-results</c> at the repository root.</summary>
     public string? OutputDirectory { get; set; }
 
-    public static (PerformanceSettings Run, AnswerEngineOptions Engine) Load()
+    public static (PerformanceSettings Run, AnswerEngineOptions Engine, KnowledgeSummarizerOptions Summarizer) Load()
     {
         var configuration = new ConfigurationBuilder()
             .AddJsonFile(Path.Combine(Paths.ProjectDirectory, "perfsettings.local.json"), optional: true)
@@ -34,7 +35,9 @@ internal sealed class PerformanceSettings
         var run = configuration.GetSection(SectionName).Get<PerformanceSettings>() ?? new PerformanceSettings();
         var engine = configuration.GetSection(AnswerEngineOptions.SectionName).Get<AnswerEngineOptions>()
                      ?? new AnswerEngineOptions();
-        return (run, engine);
+        var summarizer = configuration.GetSection(KnowledgeSummarizerOptions.SectionName).Get<KnowledgeSummarizerOptions>()
+                         ?? new KnowledgeSummarizerOptions();
+        return (run, engine, summarizer);
     }
 }
 

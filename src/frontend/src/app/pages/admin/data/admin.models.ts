@@ -25,6 +25,8 @@ export interface PersonRow {
   readonly isActive: boolean;
   readonly isPlayable: boolean;
   readonly hasImage: boolean;
+  /** The compact fact sheet the answer engine reads exists; without it the person is not playable. */
+  readonly hasSummary: boolean;
   readonly knowledgeFetchedAt: string | null;
   readonly status: ScheduleStatus;
   /** ISO date (yyyy-MM-dd). */
@@ -75,6 +77,18 @@ export interface PersonDetails {
     readonly length: number;
     readonly fetchedAt: string;
   } | null;
+  /** The JSON summary of the article that the answer engine reads; may be of an older revision. */
+  readonly summary: {
+    readonly revisionId: number;
+    readonly length: number;
+    readonly createdAt: string;
+  } | null;
+}
+
+/** Result of summarizing the stored article again (`POST …/knowledge/summarize`). */
+export interface KnowledgeSummaryResult {
+  readonly revisionId: number;
+  readonly length: number;
 }
 
 /** Adds a person from their Wikipedia article (`POST /api/catalog/admin/persons/from-wikipedia`). */
@@ -102,6 +116,9 @@ export interface PersonChangeResult {
     readonly length: number;
     readonly imageImported: boolean;
     readonly exceedsRecommendedLength: boolean;
+    /** Characters of the new summary; `null` when summarizing failed (`summaryError` says why). */
+    readonly summaryLength: number | null;
+    readonly summaryError: { readonly code: string; readonly description: string } | null;
   } | null;
   readonly importError: { readonly code: string; readonly description: string } | null;
 }

@@ -50,7 +50,9 @@ internal sealed record RunInfo(
     int Repeat,
     string Person,
     long KnowledgeRevision,
-    int KnowledgeChars);
+    int KnowledgeChars,
+    string Summarizer,
+    int ArticleChars);
 
 internal sealed record CategorySummary(string Category, int Questions, int Correct, int Acceptable, int Wrong, int Harmful);
 
@@ -204,7 +206,7 @@ internal static class RunReportWriter
         Line($"- Started: {info.StartedAt:yyyy-MM-dd HH:mm:ss zzz}");
         Line($"- Provider: {info.Provider}, model: `{info.Model}`{(info.Label is null ? "" : $", label: {info.Label}")}");
         Line($"- Settings: reasoning effort {info.ReasoningEffort ?? "default"}, temperature {info.Temperature?.ToString(CultureInfo.InvariantCulture) ?? "default"}, JSON schema {info.UseJsonSchema}, max output tokens {info.MaxOutputTokens}, timeout {info.TimeoutSeconds} s");
-        Line($"- Knowledge: {info.Person}, Wikipedia revision {info.KnowledgeRevision}, {info.KnowledgeChars:N0} characters");
+        Line($"- Knowledge: {info.Person}, summary of Wikipedia revision {info.KnowledgeRevision} by `{info.Summarizer}`, {info.KnowledgeChars:N0} characters (article: {info.ArticleChars:N0})");
         Line($"- Questions: {summary.Questions} ({info.Repeat} round(s))");
         Line($"");
         Line($"## Summary");

@@ -2,6 +2,14 @@
   --modal-width: 520px;
 }
 
+.summary-missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
 .dialog {
   display: flex;
   flex-direction: column;

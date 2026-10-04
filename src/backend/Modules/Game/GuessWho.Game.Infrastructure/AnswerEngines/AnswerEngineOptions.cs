@@ -1,3 +1,4 @@
+using GuessWho.SharedKernel.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 
@@ -101,17 +102,20 @@ internal sealed class ValidateAnswerEngineOptions : IValidateOptions<AnswerEngin
             failures.Add($"AnswerEngine:Model is required for provider {options.Provider}.");
         }
 
-        if (options.Endpoint is not null
-            && !(Uri.TryCreate(options.Endpoint, UriKind.Absolute, out var endpoint)
-                 && (endpoint.Scheme == Uri.UriSchemeHttp || endpoint.Scheme == Uri.UriSchemeHttps)))
+        if (!LlmSettingsRules.IsValidEndpoint(options.Endpoint))
         {
             failures.Add("AnswerEngine:Endpoint must be an absolute http(s) URL.");
         }
 
         // Hosted APIs need a key; self-hosted OpenAI-compatible servers (custom endpoint) and Ollama may not.
-        var needsKey = options.Provider is AnswerEngineProvider.Anthropic or AnswerEngineProvider.OpenRouter
-                           or AnswerEngineProvider.Jev
-                       || (options.Provider == AnswerEngineProvider.OpenAICompatible && options.Endpoint is null);
+        var needsKey = options.Provider switch
+        {
+            AnswerEngineProvider.Jev => true,
+            AnswerEngineProvider.OpenAICompatible => LlmSettingsRules.RequiresApiKey(LlmProvider.OpenAICompatible, options.Endpoint),
+            AnswerEngineProvider.OpenRouter => true,
+            AnswerEngineProvider.Anthropic => true,
+            _ => false,
+        };
         if (needsKey && string.IsNullOrWhiteSpace(options.ApiKey))
         {
             failures.Add($"AnswerEngine:ApiKey is required for provider {options.Provider}.");

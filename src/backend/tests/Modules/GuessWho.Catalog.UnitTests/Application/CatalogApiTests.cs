@@ -31,11 +31,11 @@ public class CatalogApiTests
     }
 
     [Fact]
-    public async Task GetPersonKnowledge_ReadsStoredText()
+    public async Task GetPersonKnowledge_ReadsStoredSummary_NotTheArticle()
     {
         var person = _context.AddPerson();
 
-        (await _context.Api.GetPersonKnowledgeAsync(person.Id, Ct)).ShouldBe("# Marie Curie\n");
+        (await _context.Api.GetPersonKnowledgeAsync(person.Id, Ct)).ShouldBe(CatalogTestContext.SummaryOf("# Marie Curie\n"));
     }
 
     [Fact]

@@ -52,6 +52,23 @@ if (!string.IsNullOrEmpty(builder.Configuration["Parameters:answer-engine-api-ke
     backend.WithEnvironment("AnswerEngine__ApiKey", builder.AddParameter("answer-engine-api-key", secret: true));
 }
 
+// Knowledge summarizer (LLM that turns articles into compact fact sheets), configured the same way:
+//   Catalog:Summarizer:Provider / Model / Endpoint, and the key as Parameters:knowledge-summarizer-api-key.
+// Without them the backend uses its fake summarizer.
+foreach (var setting in builder.Configuration.GetSection("Catalog:Summarizer").GetChildren())
+{
+    if (setting.Value is not null && setting.Key != "ApiKey")
+    {
+        backend.WithEnvironment($"Catalog__Summarizer__{setting.Key}", setting.Value);
+    }
+}
+
+if (!string.IsNullOrEmpty(builder.Configuration["Parameters:knowledge-summarizer-api-key"]))
+{
+    backend.WithEnvironment(
+        "Catalog__Summarizer__ApiKey", builder.AddParameter("knowledge-summarizer-api-key", secret: true));
+}
+
 // Angular dev server. It is the only resource meant to be reached from outside; it proxies /api to the backend.
 builder.AddJavaScriptApp("frontend", "../../frontend", "start")
     .WithReference(backend)

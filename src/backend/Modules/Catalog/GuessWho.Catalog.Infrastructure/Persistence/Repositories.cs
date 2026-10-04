@@ -16,7 +16,7 @@ internal sealed class PersonRepository(CatalogDbContext db) : IPersonRepository
 
     public async Task<IReadOnlyList<Guid>> GetPlayableIdsAsync(CancellationToken cancellationToken) =>
         await db.Persons
-            .Where(p => p.IsActive && p.Knowledge != null)
+            .Where(p => p.IsActive && p.Knowledge != null && p.Summary != null)
             .Select(p => p.Id)
             .ToListAsync(cancellationToken);
 

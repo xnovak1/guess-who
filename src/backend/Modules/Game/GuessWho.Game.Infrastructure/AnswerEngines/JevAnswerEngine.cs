@@ -101,7 +101,8 @@ internal sealed partial class JevAnswerEngine(
         Guessing game: players identify a famous person by asking yes/no questions.
         The person is {personName}. Today is {today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.
 
-        Reference text about the person (taken from Wikipedia):
+        Reference text about the person (a JSON fact sheet summarizing their Wikipedia article; null or an
+        empty list means unknown):
         <reference>
         {knowledgeText}
         </reference>
