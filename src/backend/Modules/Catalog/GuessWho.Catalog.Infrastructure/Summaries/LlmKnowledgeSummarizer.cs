@@ -46,8 +46,10 @@ internal sealed partial class LlmKnowledgeSummarizer(
 
             if (response.FinishReason == ChatFinishReason.Length)
             {
-                LogTruncated(settings.MaxOutputTokens);
-                return KnowledgeSummaryErrors.Truncated;
+                var usage = response.Usage;
+                LogTruncated(settings.MaxOutputTokens, usage?.OutputTokenCount, usage?.ReasoningTokenCount);
+                return KnowledgeSummaryErrors.TruncatedAt(
+                    settings.MaxOutputTokens, usage?.OutputTokenCount, usage?.ReasoningTokenCount);
             }
 
             if (response.FinishReason == ChatFinishReason.ContentFilter)
@@ -136,8 +138,10 @@ internal sealed partial class LlmKnowledgeSummarizer(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Knowledge summary was cut off at {MaxOutputTokens} tokens")]
-    private partial void LogTruncated(int maxOutputTokens);
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Knowledge summary was cut off at {MaxOutputTokens} tokens ({OutputTokens} generated, {ReasoningTokens} reasoning)")]
+    private partial void LogTruncated(int maxOutputTokens, long? outputTokens, long? reasoningTokens);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Knowledge summarizer returned {Length} characters that are not a JSON object")]
     private partial void LogInvalidOutput(int length);

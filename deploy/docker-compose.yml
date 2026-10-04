@@ -57,7 +57,7 @@ services:
       Catalog__Summarizer__ApiKey: ${KNOWLEDGE_SUMMARIZER_API_KEY:-}
       Catalog__Summarizer__ReasoningEffort: ${KNOWLEDGE_SUMMARIZER_REASONING_EFFORT:-}
       Catalog__Summarizer__UseJsonMode: ${KNOWLEDGE_SUMMARIZER_USE_JSON_MODE:-true}
-      Catalog__Summarizer__MaxOutputTokens: ${KNOWLEDGE_SUMMARIZER_MAX_OUTPUT_TOKENS:-8192}
+      Catalog__Summarizer__MaxOutputTokens: ${KNOWLEDGE_SUMMARIZER_MAX_OUTPUT_TOKENS:-16384}
       Catalog__Summarizer__TimeoutSeconds: ${KNOWLEDGE_SUMMARIZER_TIMEOUT_SECONDS:-300}
       Catalog__Summarizer__TemplatePath: ${KNOWLEDGE_SUMMARIZER_TEMPLATE_PATH:-}
       Catalog__Summarizer__BackfillOnStartup: ${KNOWLEDGE_SUMMARIZER_BACKFILL:-true}

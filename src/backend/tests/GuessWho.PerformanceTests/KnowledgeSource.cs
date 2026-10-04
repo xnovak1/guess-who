@@ -44,7 +44,8 @@ internal static partial class KnowledgeSource
         if (summary.IsFailure)
         {
             throw new InvalidOperationException(
-                $"Summarizing {article.Path} failed: {summary.Error.Code}. Check the Catalog__Summarizer__* settings.");
+                $"Summarizing {article.Path} failed: {summary.Error.Code}. {summary.Error.Description} " +
+                "Check the Catalog__Summarizer__* settings.");
         }
 
         await File.WriteAllTextAsync(path, summary.Value, cancellationToken);
