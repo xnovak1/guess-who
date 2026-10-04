@@ -80,8 +80,9 @@ internal sealed record RunSummary(
     Dictionary<string, int> UpstreamProviders,
     List<CategorySummary> Categories)
 {
-    public static RunSummary From(IReadOnlyList<QuestionResult> results)
+    public static RunSummary From(IReadOnlyList<QuestionResult> all)
     {
+        var results = all.ToList();
         var count = Math.Max(results.Count, 1);
         var latencies = results.Select(r => r.LatencyMs).Order().ToArray();
         var costs = results.Where(r => r.Usage.CostUsd is not null).Select(r => r.Usage.CostUsd!.Value).ToList();
