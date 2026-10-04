@@ -88,12 +88,7 @@ public sealed partial class GameService(
 
     private async Task<Answer> AnswerAsync(string question, PuzzleDto puzzle, CancellationToken cancellationToken)
     {
-        string[] personNames = [puzzle.DisplayName, .. puzzle.Aliases];
-        if (NameGuessMatcher.IsGuessOf(question, personNames))
-        {
-            return Answer.Correct;
-        }
-
+        // Every question goes to the engine, name guesses included; it answers Correct for the person's name.
         var knowledge = await catalog.GetPersonKnowledgeAsync(puzzle.PersonId, cancellationToken);
         EngineAnswer output;
         if (knowledge is null)
@@ -106,8 +101,8 @@ public sealed partial class GameService(
             output = await engine.AnswerAsync(new AnswerRequest(question, puzzle.DisplayName, knowledge), cancellationToken);
         }
 
-        var catalogNames = await catalog.GetAllPersonNamesAsync(cancellationToken);
-        var verdict = AnswerVerifier.Verify(new AnswerCandidate(question, output.RawOutput), personNames, catalogNames);
+        string[] personNames = [puzzle.DisplayName, .. puzzle.Aliases];
+        var verdict = AnswerVerifier.Verify(new AnswerCandidate(question, output.RawOutput), personNames);
         LogVerdict(verdict.Answer, verdict.Rule, output.FailureReason);
 
         return verdict.Answer;

@@ -70,15 +70,4 @@ public class CatalogApiTests
 
         (await _context.Api.OpenPersonImageAsync(person.Id, Ct)).ShouldBeNull();
     }
-
-    [Fact]
-    public async Task GetAllPersonNames_IncludesAliasesOfEveryone()
-    {
-        _context.AddPerson("Marie Curie", true, "Madame Curie");
-        _context.AddPerson("Isaac Newton", false, "Newton");
-
-        var names = await _context.Api.GetAllPersonNamesAsync(Ct);
-
-        names.ShouldBe(["Isaac Newton", "Newton", "Marie Curie", "Madame Curie"], ignoreOrder: true);
-    }
 }

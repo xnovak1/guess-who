@@ -18,9 +18,6 @@ public interface ICatalogApi
     /// <summary>Opens the face photo of a person, or returns <c>null</c> if there is none.</summary>
     Task<PersonImageContent?> OpenPersonImageAsync(Guid personId, CancellationToken cancellationToken);
 
-    /// <summary>Display names and aliases of every person in the catalog.</summary>
-    Task<IReadOnlyList<string>> GetAllPersonNamesAsync(CancellationToken cancellationToken);
-
     /// <summary>Size of the catalog and of the puzzle schedule ahead of <paramref name="today"/>.</summary>
     Task<CatalogSummaryDto> GetSummaryAsync(DateOnly today, CancellationToken cancellationToken);
 }

@@ -29,8 +29,6 @@ public class GameServiceTests
         _catalog.GetPuzzleAsync(Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
             .Returns(call => new PuzzleDto(call.Arg<DateOnly>(), PersonId, "Marie Curie", ["Madame Curie"]));
         _catalog.GetPersonKnowledgeAsync(PersonId, Arg.Any<CancellationToken>()).Returns(Knowledge);
-        _catalog.GetAllPersonNamesAsync(Arg.Any<CancellationToken>())
-            .Returns(["Marie Curie", "Madame Curie", "Albert Einstein"]);
         EngineReturns("""{"answer":"yes"}""");
     }
 
@@ -48,6 +46,12 @@ public class GameServiceTests
     private void EngineReturns(string? raw) =>
         _engine.AnswerAsync(Arg.Any<AnswerRequest>(), Arg.Any<CancellationToken>())
             .Returns(raw is null ? EngineAnswer.Failed("timeout") : EngineAnswer.Success(raw));
+
+    private async Task SolveAsync()
+    {
+        EngineReturns("""{"answer":"correct"}""");
+        await Service.AskAsync(Player, "Marie Curie", Ct);
+    }
 
     [Fact]
     public async Task GetToday_WithoutQuestions_IsNotStarted()
@@ -94,20 +98,24 @@ public class GameServiceTests
     }
 
     [Fact]
-    public async Task Ask_CorrectName_SolvesWithoutAskingTheEngine()
+    public async Task Ask_NameGuess_IsAnsweredByTheEngine_AndCorrectSolves()
     {
+        EngineReturns("""{"answer":"correct"}""");
+
         var result = await Service.AskAsync(Player, "Is it Madame Curie?", Ct);
 
         result.Value.Question.Answer.ShouldBe(Answer.Correct);
         result.Value.State.Progress.ShouldBe(GameProgress.Solved);
         result.Value.State.RevealedName.ShouldBe("Marie Curie");
-        await _engine.DidNotReceive().AnswerAsync(Arg.Any<AnswerRequest>(), Arg.Any<CancellationToken>());
+        await _engine.Received(1).AnswerAsync(
+            new AnswerRequest("Is it Madame Curie?", "Marie Curie", Knowledge), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Ask_AfterSolving_IsRejectedWithoutWork()
     {
-        await Service.AskAsync(Player, "Marie Curie", Ct);
+        await SolveAsync();
+        _engine.ClearReceivedCalls();
 
         (await Service.AskAsync(Player, "Is she alive?", Ct)).Error.ShouldBe(GameErrors.AlreadySolved);
         await _engine.DidNotReceive().AnswerAsync(Arg.Any<AnswerRequest>(), Arg.Any<CancellationToken>());
@@ -132,9 +140,9 @@ public class GameServiceTests
     }
 
     [Fact]
-    public async Task Ask_GuessOfAnotherPerson_IsNo()
+    public async Task Ask_GuessOfAnotherPerson_KeepsTheEngineAnswer()
     {
-        EngineReturns("yes");
+        EngineReturns("no");
 
         (await Service.AskAsync(Player, "Is it Albert Einstein?", Ct)).Value.Question.Answer.ShouldBe(Answer.No);
     }
@@ -160,7 +168,7 @@ public class GameServiceTests
     public async Task Ask_ReportsTheDayToStatistics()
     {
         await Service.AskAsync(Player, "Is she alive?", Ct);
-        await Service.AskAsync(Player, "Is it Marie Curie?", Ct);
+        await SolveAsync();
 
         await _statistics.Received(1).RecordResultAsync(new PlayerResultDto(Player, Today, false, 1), Arg.Any<CancellationToken>());
         await _statistics.Received(1).RecordResultAsync(new PlayerResultDto(Player, Today, true, 2), Arg.Any<CancellationToken>());
@@ -190,7 +198,7 @@ public class GameServiceTests
     [Fact]
     public async Task NewUtcDay_StartsANewSession()
     {
-        await Service.AskAsync(Player, "Marie Curie", Ct);
+        await SolveAsync();
         _time.SetUtcNow(new DateTimeOffset(2026, 10, 2, 0, 1, 0, TimeSpan.Zero));
 
         var state = (await Service.GetTodayAsync(Player, Ct)).Value;
@@ -202,7 +210,7 @@ public class GameServiceTests
     [Fact]
     public async Task PlayersHaveSeparateSessions()
     {
-        await Service.AskAsync(Player, "Marie Curie", Ct);
+        await SolveAsync();
 
         (await Service.GetTodayAsync(Guid.NewGuid(), Ct)).Value.Progress.ShouldBe(GameProgress.NotStarted);
     }
@@ -221,7 +229,7 @@ public class GameServiceTests
     {
         await using var photo = new PersonImageContent(new MemoryStream([1]), "image/jpeg");
         _catalog.OpenPersonImageAsync(PersonId, Arg.Any<CancellationToken>()).Returns(photo);
-        await Service.AskAsync(Player, "Marie Curie", Ct);
+        await SolveAsync();
 
         (await Service.OpenSolvedImageAsync(Player, Ct)).Value.ShouldBeSameAs(photo);
     }
@@ -229,7 +237,7 @@ public class GameServiceTests
     [Fact]
     public async Task OpenSolvedImage_WithoutPhoto_IsNotFound()
     {
-        await Service.AskAsync(Player, "Marie Curie", Ct);
+        await SolveAsync();
 
         (await Service.OpenSolvedImageAsync(Player, Ct)).Error.ShouldBe(GameErrors.ImageMissing);
     }

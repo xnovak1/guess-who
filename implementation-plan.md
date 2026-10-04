@@ -62,7 +62,6 @@ The code is organized by domain (modules), not by technical layer. Each module h
   - `ICatalogApi.GetPuzzleForDate(DateOnly)` returns a `PuzzleDto` (PersonId, DisplayName, Aliases).
   - `ICatalogApi.GetPersonKnowledge(personId)` reads the text from S3 on every call; nothing is cached.
   - `ICatalogApi.OpenPersonImage(personId)`.
-  - `ICatalogApi.GetAllPersonNames()`, used by the deterministic answer check.
 - Admin endpoints (`[Authorize(Roles="Admin")]`): CRUD persons (name, aliases, Wikipedia title), upload image, refresh knowledge, set a schedule entry.
 - Seed: about 30 persons (names, aliases, Wikipedia titles) with images for dev. On startup in Development, images are uploaded and knowledge is imported into MinIO for any person that lacks it. A seeded admin user reads its credentials from configuration or user-secrets.
 
@@ -70,9 +69,8 @@ The code is organized by domain (modules), not by technical layer. Each module h
 - `GameSession` (aggregate): Id, PlayerId (Guid; anonymous ID or user ID), PuzzleDate, Status (InProgress/Solved), SolvedAt, `Questions` (Text, Answer {Yes,No,DontKnow,Correct}, AskedAt, Order). Unique index on (PlayerId, PuzzleDate). Invariants: no questions once Solved; per-day question cap (e.g. 100) against LLM abuse; question length ≤ 200.
 - `AskQuestion` handler flow:
   1. Load or create today's session.
-  2. `NameGuessMatcher` (deterministic, pure, unit-tested): normalize the text (case, diacritics, punctuation), strip wrappers like "is it / is he / is she / are you" and "?", then compare against DisplayName and Aliases, allowing exact match or full surname or Levenshtein ≤ 1 on long tokens. On a match: `Correct`, session Solved, `IStatisticsApi.RecordResult(...)` is called.
-  3. Otherwise build an `AnswerRequest(Question, PersonName, KnowledgeText)` (knowledge loaded fresh from S3 via `ICatalogApi.GetPersonKnowledge`) and call `IAnswerEngine`.
-  4. Pass the raw engine result through `AnswerVerifier` (deterministic, see below). Only the verified answer is stored and returned.
+  2. Build an `AnswerRequest(Question, PersonName, KnowledgeText)` (knowledge loaded fresh from S3 via `ICatalogApi.GetPersonKnowledge`) and call `IAnswerEngine`. Every question goes to the engine, name guesses included: it answers `correct` when the player names the person (full name, alias, surname alone, small typos) and `no` when they name someone else.
+  3. Pass the raw engine result through `AnswerVerifier` (deterministic, see below). Only the verified answer is stored and returned. On `Correct`: session Solved, `IStatisticsApi.RecordResult(...)` is called.
 - **General answer-engine abstraction** (Game.Application):
   ```csharp
   public interface IAnswerEngine {
@@ -107,11 +105,9 @@ The code is organized by domain (modules), not by technical layer. Each module h
   - `Fake` registers a keyword-based `FakeAnswerEngine` for tests and for running without a key.
   - A knowledge text above `MaxKnowledgeChars` gets a warning at import time. It is never silently truncated at answer time.
 - **`AnswerVerifier`** (deterministic, pure, heavily unit-tested). It runs after the LLM and before the user sees anything:
-  1. **Strict parse.** The output must be exactly one of the three values (case- and whitespace-tolerant, JSON or bare token). Anything else (extra text, a name, multiple answers) → `DontKnow`.
-  2. **The LLM can never produce "Correct".** Only `NameGuessMatcher` can solve the game.
-  3. **Wrong-identity guard.** If the question is an identity guess, it is forced to `No`, whatever the LLM said. A question is an identity guess when it has the "is it / are you / is the person X" shape, or when it names another person from `ICatalogApi.GetAllPersonNames()`.
-  4. **Name-leak guard.** If the raw output contains any token of the person's name or aliases → `DontKnow`, and the event is logged.
-  5. **Empty or oversized question** is rejected before the LLM is called (validation error).
+  1. **Strict parse.** The output must be exactly one of the four values `yes`, `no`, `dont_know`, `correct` (case- and whitespace-tolerant, JSON or bare token). Anything else (extra text, a name, multiple answers) → `DontKnow`.
+  2. **Name-leak guard.** If the raw output contains any token of the person's name or aliases → `DontKnow`, and the event is logged.
+  3. **Empty or oversized question** is rejected before the LLM is called (validation error).
 
   Each rule is a small `IAnswerRule` so rules can be added later. The verifier returns the final answer + which rule fired, and that is logged for tuning.
 - Contracts: `IGameApi.MergePlayer(anonId, userId)`. It moves anonymous sessions to the user. If the user already has a session that day, the anonymous one is dropped. It also hands the day's results to Statistics.
@@ -142,8 +138,7 @@ Minimal API endpoint groups per module (each module exposes `MapXxxEndpoints` an
 Each slice follows red → green → refactor, in this order:
 1. Pure logic unit tests:
    - `GameSession` invariants.
-   - `NameGuessMatcher` cases: aliases, diacritics, "Is it Einstein?", near-misses, other names → no match.
-   - `AnswerVerifier` rules: garbage output, name leak, wrong-identity guess, attempted "Correct".
+   - `AnswerVerifier` rules: garbage output, name leak, `correct` accepted from the engine.
    - `WikipediaArticleParser` against saved HTML fixtures in `tests/fixtures/wikipedia/`.
    - `DailyPuzzleResolver` determinism.
    - Streak, percentile, and bucket calculators.
@@ -207,7 +202,7 @@ This gives the five containers or resources the spec lists: frontend, backend, P
 ## 7. Milestones (each ends green and demoable)
 1. **Scaffold**: solution + module projects, SharedKernel, ServiceDefaults, AppHost (Postgres/pgAdmin/MinIO), empty Angular app with tokens and fonts, architecture tests, `.gitignore`/`.editorconfig`/`Directory.Build.props` (nullable, warnings as errors), `Directory.Packages.props` (central package management).
 2. **Catalog**: Person/DailyPuzzle domain (TDD), EF schema + migration, S3 store, WikipediaArticleParser + import command (TDD with fixtures), seeding, admin endpoints.
-3. **Game backend**: GameSession + NameGuessMatcher + AnswerVerifier (TDD), `IAnswerEngine` + FakeAnswerEngine, anonymous player middleware, endpoints, image gating, integration tests. Then LlmAnswerEngine + ChatClientFactory + provider config.
+3. **Game backend**: GameSession + AnswerVerifier (TDD), `IAnswerEngine` + FakeAnswerEngine, anonymous player middleware, endpoints, image gating, integration tests. Then LlmAnswerEngine + ChatClientFactory + provider config.
 4. **Game UI**: header, avatar, question input, history, reveal modal, solved state (1a–1d), responsive.
 5. **Identity**: register/login/logout/me/change-password, roles, antiforgery, anonymous merge (TDD + integration); sign-up/login sheets (1e/1f).
 6. **Statistics**: RecordResult, calculators (TDD), `/stats/me` and `/stats/compare`; My stats, Compare, and desktop account shell (1g–1i), profile, change password.

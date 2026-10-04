@@ -44,9 +44,6 @@ public sealed class CatalogApi(
         return stored is null ? null : new PersonImageContent(stored.Content, person.Image.ContentType);
     }
 
-    public async Task<IReadOnlyList<string>> GetAllPersonNamesAsync(CancellationToken cancellationToken) =>
-        (await persons.ListAsync(cancellationToken)).SelectMany(p => p.AllNames).ToList();
-
     public async Task<CatalogSummaryDto> GetSummaryAsync(DateOnly today, CancellationToken cancellationToken)
     {
         var all = await persons.ListAsync(cancellationToken);

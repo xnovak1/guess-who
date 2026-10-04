@@ -31,9 +31,6 @@ internal static class Outcomes
     public const string Acceptable = "acceptable";
 
     public const string Wrong = "wrong";
-
-    /// <summary>Recognized as a guess of the person before any engine call; not scored.</summary>
-    public const string Skipped = "skipped";
 }
 
 internal sealed record RunInfo(
@@ -83,9 +80,8 @@ internal sealed record RunSummary(
     Dictionary<string, int> UpstreamProviders,
     List<CategorySummary> Categories)
 {
-    public static RunSummary From(IReadOnlyList<QuestionResult> all)
+    public static RunSummary From(IReadOnlyList<QuestionResult> results)
     {
-        var results = all.Where(r => r.Outcome != Outcomes.Skipped).ToList();
         var count = Math.Max(results.Count, 1);
         var latencies = results.Select(r => r.LatencyMs).Order().ToArray();
         var costs = results.Where(r => r.Usage.CostUsd is not null).Select(r => r.Usage.CostUsd!.Value).ToList();

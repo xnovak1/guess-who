@@ -20,4 +20,14 @@ public class FakeAnswerEngineTests
 
         answer.ShouldBe(EngineAnswer.Success(expected));
     }
+
+    [Theory]
+    [InlineData("Is it Marie Curie?")]
+    [InlineData("curie")]
+    public async Task AnswersCorrectWhenTheQuestionNamesThePerson(string question)
+    {
+        var answer = await new FakeAnswerEngine().AnswerAsync(new AnswerRequest(question, "Marie Curie", Knowledge), Ct);
+
+        answer.ShouldBe(EngineAnswer.Success("""{"answer":"correct"}"""));
+    }
 }

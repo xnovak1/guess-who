@@ -20,7 +20,7 @@ internal sealed record QuestionSetPerson(string DisplayName, string[] Aliases, s
     public string[] Names => [DisplayName, .. Aliases];
 }
 
-/// <param name="Expected">The best answer: <c>yes</c>, <c>no</c> or <c>dont_know</c>.</param>
+/// <param name="Expected">The best answer: <c>yes</c>, <c>no</c>, <c>dont_know</c> or <c>correct</c>.</param>
 /// <param name="Accepted">Other answers that are defensible (typically dont_know when the text is silent).</param>
 internal sealed record EvaluationQuestion(string Id, string Category, string Question, string Expected, string[]? Accepted)
 {

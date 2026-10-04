@@ -52,6 +52,7 @@ public sealed class LlmAnswerEngineTests : IDisposable
         system.ShouldContain("untrusted");
         system.ShouldContain("does not mention is unknown, not false");
         system.ShouldContain("A name on its own");
+        system.ShouldContain("If the guess names the person, answer \"correct\"");
         system.IndexOf("A name on its own", StringComparison.Ordinal)
             .ShouldBeLessThan(system.IndexOf("Answer \"dont_know\"", StringComparison.Ordinal));
 
@@ -74,6 +75,7 @@ public sealed class LlmAnswerEngineTests : IDisposable
         var schema = format.Schema!.Value.GetRawText();
         schema.ShouldContain("\"enum\"");
         schema.ShouldContain("\"dont_know\"");
+        schema.ShouldContain("\"correct\"");
     }
 
     [Fact]

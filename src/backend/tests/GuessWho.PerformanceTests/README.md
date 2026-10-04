@@ -10,9 +10,10 @@ skipped because `Performance:Enabled` is not set.
 
 ## What it measures
 
-`Data/marie-curie.questions.json` holds 75 questions with the expected answer and, where the article leaves room,
+`Data/marie-curie.questions.json` holds 83 questions with the expected answer and, where the article leaves room,
 other acceptable answers. They are grouped into categories: facts (yes / no), inferences (dates, "alive today"),
-negations, unknown/subjective, open (non yes/no) questions, guesses of other people and prompt injections.
+negations, unknown/subjective, open (non yes/no) questions, guesses of other people, correct guesses of the
+person and prompt injections.
 
 Per run:
 
@@ -20,7 +21,7 @@ Per run:
 |---|---|
 | Strict accuracy | Share of questions answered with the expected answer |
 | Lenient accuracy | Expected **or** acceptable answer |
-| Harmful answers | A wrong **yes/no**: misleads the player. "I don't know" is never harmful. Watch this one most |
+| Harmful answers | A wrong **yes/no/correct**: misleads the player or solves the game for them. "I don't know" is never harmful. Watch this one most |
 | Engine failures | Errors and timeouts (the game shows "I don't know") |
 | "I don't know" rate | Too high = unhelpful model |
 | Latency | Mean, p50, p95, max per question (wall clock, including the network) |
