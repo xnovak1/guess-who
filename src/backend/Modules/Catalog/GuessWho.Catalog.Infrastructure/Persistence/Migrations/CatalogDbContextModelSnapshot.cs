@@ -149,9 +149,44 @@ namespace GuessWho.Catalog.Infrastructure.Persistence.Migrations
                                 .HasConstraintName("fk_persons_persons_id");
                         });
 
+                    b.OwnsOne("GuessWho.Catalog.Domain.Persons.PersonKnowledgeSummary", "Summary", b1 =>
+                        {
+                            b1.Property<Guid>("PersonId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<DateTimeOffset>("CreatedAt")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("summary_created_at");
+
+                            b1.Property<int>("Length")
+                                .HasColumnType("integer")
+                                .HasColumnName("summary_length");
+
+                            b1.Property<string>("ObjectKey")
+                                .IsRequired()
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)")
+                                .HasColumnName("summary_object_key");
+
+                            b1.Property<long>("RevisionId")
+                                .HasColumnType("bigint")
+                                .HasColumnName("summary_revision_id");
+
+                            b1.HasKey("PersonId");
+
+                            b1.ToTable("persons", "catalog");
+
+                            b1.WithOwner()
+                                .HasForeignKey("PersonId")
+                                .HasConstraintName("fk_persons_persons_id");
+                        });
+
                     b.Navigation("Image");
 
                     b.Navigation("Knowledge");
+
+                    b.Navigation("Summary");
                 });
 
             modelBuilder.Entity("GuessWho.Catalog.Domain.Puzzles.DailyPuzzle", b =>

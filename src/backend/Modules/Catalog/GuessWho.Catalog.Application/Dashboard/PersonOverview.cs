@@ -22,6 +22,7 @@ public enum ScheduleStatus
 /// <param name="LastPlayed">The latest day up to today the person was the puzzle.</param>
 /// <param name="NextPlanned">The earliest future day the person is scheduled for.</param>
 /// <param name="TimesPlayed">Days up to today the person was the puzzle.</param>
+/// <param name="HasSummary">The compact fact sheet the answer engine needs exists.</param>
 public sealed record PersonOverviewRow(
     Guid Id,
     string DisplayName,
@@ -29,6 +30,7 @@ public sealed record PersonOverviewRow(
     bool IsActive,
     bool IsPlayable,
     bool HasImage,
+    bool HasSummary,
     DateTimeOffset? KnowledgeFetchedAt,
     ScheduleStatus Status,
     DateOnly? LastPlayed,

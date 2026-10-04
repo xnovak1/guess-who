@@ -6,11 +6,15 @@ using GuessWho.Catalog.Infrastructure.Endpoints;
 using GuessWho.Catalog.Infrastructure.Persistence;
 using GuessWho.Catalog.Infrastructure.Seeding;
 using GuessWho.Catalog.Infrastructure.Storage;
+using GuessWho.Catalog.Infrastructure.Summaries;
 using GuessWho.Catalog.Infrastructure.Wikipedia;
+using GuessWho.SharedKernel.AI;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace GuessWho.Catalog.Infrastructure;
@@ -23,6 +27,14 @@ public static class CatalogModule
 
     /// <summary>Name of the shared application database connection string.</summary>
     public const string ConnectionName = "guesswho";
+
+    /// <summary>OpenTelemetry source of the summarizer LLM calls (prompt/response sizes, token usage, latency).</summary>
+    public const string KnowledgeSummarizerTelemetrySource = "GuessWho.Catalog.KnowledgeSummarizer";
+
+    /// <summary>
+    /// Service key of the summarizer's chat client; keyed so it never replaces the answer engine's client.
+    /// </summary>
+    public const string KnowledgeSummarizerChatClientKey = "knowledge-summarizer";
 
     public static IServiceCollection AddCatalogModule(this IServiceCollection services, IConfiguration configuration)
     {
@@ -60,8 +72,32 @@ public static class CatalogModule
                 provider.GetRequiredService<IOptions<WikipediaOptions>>().Value.UserAgent);
         });
 
+        // Knowledge summaries: the model is configuration only. Invalid settings stop the app at startup.
+        services.AddOptions<KnowledgeSummarizerOptions>()
+            .BindConfiguration(KnowledgeSummarizerOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<KnowledgeSummarizerOptions>, ValidateKnowledgeSummarizerOptions>();
+        services.AddSingleton(provider => SummaryTemplate.Load(
+            provider.GetRequiredService<IOptions<KnowledgeSummarizerOptions>>().Value.ResolvedTemplatePath));
+        services.AddKeyedSingleton<IChatClient>(KnowledgeSummarizerChatClientKey, (provider, _) =>
+            ChatClientFactory.Create(provider.GetRequiredService<IOptions<KnowledgeSummarizerOptions>>().Value.ToClientSettings())
+                .AsBuilder()
+                .UseOpenTelemetry(provider.GetService<ILoggerFactory>(), KnowledgeSummarizerTelemetrySource)
+                .Build(provider));
+        services.AddSingleton<IKnowledgeSummarizer>(provider =>
+            provider.GetRequiredService<IOptions<KnowledgeSummarizerOptions>>().Value.Provider switch
+            {
+                KnowledgeSummarizerProvider.Fake => new FakeKnowledgeSummarizer(),
+                _ => new LlmKnowledgeSummarizer(
+                    provider.GetRequiredKeyedService<IChatClient>(KnowledgeSummarizerChatClientKey),
+                    provider.GetRequiredService<SummaryTemplate>(),
+                    provider.GetRequiredService<IOptions<KnowledgeSummarizerOptions>>(),
+                    provider.GetRequiredService<ILogger<LlmKnowledgeSummarizer>>()),
+            });
+
         services.AddHostedService<CatalogInitializer>();
         services.AddHostedService<CatalogSeeder>();
+        services.AddHostedService<KnowledgeSummaryBackfill>();
 
         return services;
     }

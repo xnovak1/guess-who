@@ -17,6 +17,7 @@ const prince: PersonDetails = {
   isPlayable: false,
   hasImage: true,
   knowledge: { revisionId: 7, length: 48210, fetchedAt: '2026-10-03T10:00:00Z' },
+  summary: { revisionId: 7, length: 2150, createdAt: '2026-10-03T10:01:00Z' },
 };
 
 describe('PersonDialog', () => {
@@ -74,6 +75,8 @@ describe('PersonDialog', () => {
         length: 48210,
         imageImported: true,
         exceedsRecommendedLength: false,
+        summaryLength: 2150,
+        summaryError: null,
       },
       importError: null,
     };
@@ -82,8 +85,45 @@ describe('PersonDialog', () => {
 
     expect(root.querySelector('h2')!.textContent).toContain('Prince added');
     expect(root.textContent).toContain('48,210');
+    expect(root.textContent).toContain('2,150');
+    expect(button(root, 'Retry summary')).toBeUndefined();
     button(root, 'Done').click();
     expect(saved).toHaveBeenCalled();
+  });
+
+  it('reports a failed summary and retries it', async () => {
+    const fixture = TestBed.createComponent(PersonDialog);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    type(root, 'url', 'https://en.wikipedia.org/wiki/Prince_(musician)');
+    await fixture.whenStable();
+    button(root, 'Add person').click();
+    http.expectOne(`${PERSONS}/from-wikipedia`).flush({
+      person: { ...prince, summary: null },
+      import: {
+        revisionId: 7,
+        length: 48210,
+        imageImported: true,
+        exceedsRecommendedLength: false,
+        summaryLength: null,
+        summaryError: {
+          code: 'knowledge_summary.timeout',
+          description: 'The summarizer model did not respond in time.',
+        },
+      },
+      importError: null,
+    } satisfies PersonChangeResult);
+    await fixture.whenStable();
+
+    expect(root.textContent).toContain('The summarizer model did not respond in time.');
+    button(root, 'Retry summary').click();
+    http
+      .expectOne({ method: 'POST', url: `${PERSONS}/p1/knowledge/summarize` })
+      .flush({ revisionId: 7, length: 1999 });
+    await fixture.whenStable();
+
+    expect(root.textContent).toContain('1,999');
+    expect(button(root, 'Retry summary')).toBeUndefined();
   });
 
   it('flags text that is not an article link', async () => {

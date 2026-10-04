@@ -107,6 +107,11 @@
       @case ('knowledge') {
         @if (person.knowledgeFetchedAt) {
           {{ person.knowledgeFetchedAt | date: 'd MMM y' }}
+          @if (!person.hasSummary) {
+            <span class="badge no" title="Not playable until the article is summarized"
+              >No summary</span
+            >
+          }
         } @else {
           <span class="muted">Missing</span>
         }

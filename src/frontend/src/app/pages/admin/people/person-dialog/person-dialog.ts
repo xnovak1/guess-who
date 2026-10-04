@@ -19,8 +19,9 @@ import { parseWikipediaUrl, suggestedName } from '../wikipedia-url';
 const MAX_ALIASES = 20;
 
 /**
- * Adds a person from a pasted Wikipedia link (the backend stores the article text and its photo), or, given
- * `personId`, edits the names a guess is accepted under, whether the person is active, or deletes them.
+ * Adds a person from a pasted Wikipedia link (the backend stores the article text, its summary and its photo),
+ * or, given `personId`, edits the names a guess is accepted under, whether the person is active, or deletes them.
+ * A person whose summary is missing can have it created again from here.
  */
 @Component({
   selector: 'app-person-dialog',
@@ -53,6 +54,19 @@ export class PersonDialog implements OnInit {
   protected readonly error = signal<string | null>(null);
   /** Set after adding: what was stored. */
   protected readonly result = signal<PersonChangeResult | null>(null);
+  /** Summarizing the stored article again. */
+  protected readonly summarizing = signal(false);
+  /** Characters of a summary created again from this dialog. */
+  protected readonly summarized = signal<number | null>(null);
+  /** Length of the person's summary, or `null` while there is none. */
+  protected readonly summaryLength = computed(
+    () =>
+      this.summarized() ??
+      this.result()?.import?.summaryLength ??
+      this.result()?.person.summary?.length ??
+      this.person()?.summary?.length ??
+      null,
+  );
 
   protected readonly article = computed(() => parseWikipediaUrl(this.url()));
   protected readonly namePlaceholder = computed(() => {
@@ -128,6 +142,24 @@ export class PersonDialog implements OnInit {
 
   protected removeAlias(alias: string): void {
     this.aliases.update((aliases) => aliases.filter((a) => a !== alias));
+  }
+
+  protected async summarize(personId: string): Promise<void> {
+    if (this.summarizing()) {
+      return;
+    }
+
+    this.summarizing.set(true);
+    this.error.set(null);
+    try {
+      const summary = await firstValueFrom(this.api.summarize(personId));
+      this.summarized.set(summary.length);
+      this.saved.emit();
+    } catch (error) {
+      this.error.set(toApiError(error).message);
+    } finally {
+      this.summarizing.set(false);
+    }
   }
 
   protected onActive(event: Event): void {

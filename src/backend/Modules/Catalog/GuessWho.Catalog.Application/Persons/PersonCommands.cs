@@ -103,9 +103,13 @@ public sealed partial class PersonCommands(
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        if (update.Value is { } staleKnowledgeKey)
+        if (update.Value.Count > 0)
         {
-            await DeleteQuietlyAsync(staleKnowledgeKey, cancellationToken);
+            foreach (var staleKey in update.Value)
+            {
+                await DeleteQuietlyAsync(staleKey, cancellationToken);
+            }
+
             return await ImportAndDescribeAsync(person, cancellationToken);
         }
 
@@ -128,7 +132,7 @@ public sealed partial class PersonCommands(
         persons.Remove(person);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        foreach (var key in new[] { person.Knowledge?.ObjectKey, person.Image?.ObjectKey }.OfType<string>())
+        foreach (var key in new[] { person.Knowledge?.ObjectKey, person.Summary?.ObjectKey, person.Image?.ObjectKey }.OfType<string>())
         {
             await DeleteQuietlyAsync(key, cancellationToken);
         }

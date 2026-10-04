@@ -30,6 +30,9 @@ public static class PersonErrors
     public static readonly Error KnowledgeMissing = Error.NotFound(
         "person.knowledge_missing", "The Wikipedia knowledge of this person has not been imported yet.");
 
+    public static readonly Error SummaryMissing = Error.NotFound(
+        "person.summary_missing", "The knowledge summary of this person has not been created yet.");
+
     public static readonly Error ImageMissing = Error.NotFound("person.image_missing", "The person has no image.");
 
     public static readonly Error UsedInPuzzles = Error.Conflict(

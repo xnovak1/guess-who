@@ -5,6 +5,7 @@ import {
   AdminOverview,
   GameDayRow,
   GameFilter,
+  KnowledgeSummaryResult,
   PageQuery,
   PagedResult,
   PersonChangeResult,
@@ -111,7 +112,15 @@ export class AdminApi {
     return this.http.put<PersonChangeResult>(`${PERSONS}/${personId}`, input);
   }
 
-  /** Removes the person with their stored article text and photo; refused for people ever scheduled. */
+  /** Summarizes the stored article again, e.g. after the summarizer failed. */
+  summarize(personId: string): Observable<KnowledgeSummaryResult> {
+    return this.http.post<KnowledgeSummaryResult>(
+      `${PERSONS}/${personId}/knowledge/summarize`,
+      null,
+    );
+  }
+
+  /** Removes the person with their stored article text, summary and photo; refused for people ever scheduled. */
   deletePerson(personId: string): Observable<void> {
     return this.http.delete<void>(`${PERSONS}/${personId}`);
   }

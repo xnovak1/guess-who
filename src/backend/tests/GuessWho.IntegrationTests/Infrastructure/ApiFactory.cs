@@ -16,7 +16,7 @@ namespace GuessWho.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// Hosts the API against real PostgreSQL 18 and MinIO containers. External services (Wikipedia)
-/// are replaced by stubs, and a header-driven test scheme stands in for sign-in.
+/// and the knowledge summarizer are replaced by stubs, and a header-driven test scheme stands in for sign-in.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
@@ -32,6 +32,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public StubWikipediaClient Wikipedia { get; } = new();
 
     public StubAnswerEngine AnswerEngine { get; } = new();
+
+    public StubKnowledgeSummarizer Summarizer { get; } = new();
 
     public async ValueTask InitializeAsync()
     {
@@ -84,6 +86,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             "ConnectionStrings:minio",
             $"Endpoint={_minio.GetConnectionString()};AccessKey={_minio.GetAccessKey()};SecretKey={_minio.GetSecretKey()}");
         builder.UseSetting("Catalog:Seed:Enabled", "false");
+        builder.UseSetting("Catalog:Summarizer:BackfillOnStartup", "false");
         builder.UseSetting("RateLimiting:QuestionsPerMinute", "1000");
         builder.UseSetting("RateLimiting:AuthAttemptsPerMinute", "1000");
         builder.UseSetting("Identity:Admin:Username", AdminUsername);
@@ -93,6 +96,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             services.RemoveAll<IWikipediaClient>();
             services.AddSingleton<IWikipediaClient>(Wikipedia);
+            services.RemoveAll<IKnowledgeSummarizer>();
+            services.AddSingleton<IKnowledgeSummarizer>(Summarizer);
             services.RemoveAll<IAnswerEngine>();
             services.AddSingleton<IAnswerEngine>(AnswerEngine);
 

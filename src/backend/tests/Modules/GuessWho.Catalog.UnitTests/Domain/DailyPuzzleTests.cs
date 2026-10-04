@@ -11,6 +11,7 @@ public class DailyPuzzleTests
     {
         var person = Person.Create("Marie Curie", [], WikipediaArticle.Create("en", "Marie_Curie").Value).Value;
         person.AttachKnowledge("k", 1, 10, DateTimeOffset.UnixEpoch);
+        person.AttachSummary(new PersonKnowledgeSummary("s", 1, 10, DateTimeOffset.UnixEpoch));
         return person;
     }
 

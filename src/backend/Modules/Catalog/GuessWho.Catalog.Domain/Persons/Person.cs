@@ -35,12 +35,15 @@ public sealed class Person : Entity<Guid>
 
     public PersonKnowledge? Knowledge { get; private set; }
 
+    /// <summary>The compact fact sheet the answer engine reads; may lag behind <see cref="Knowledge"/>.</summary>
+    public PersonKnowledgeSummary? Summary { get; private set; }
+
     public PersonImage? Image { get; private set; }
 
     public bool IsActive { get; private set; }
 
-    /// <summary>Only active people with imported knowledge can be the daily puzzle.</summary>
-    public bool IsPlayable => IsActive && Knowledge is not null;
+    /// <summary>Only active people with imported knowledge and its summary can be the daily puzzle.</summary>
+    public bool IsPlayable => IsActive && Knowledge is not null && Summary is not null;
 
     public IReadOnlyList<string> AllNames => [DisplayName, .. Aliases];
 
@@ -58,31 +61,32 @@ public sealed class Person : Entity<Guid>
     }
 
     /// <summary>
-    /// Updates the editable details. Changing the article invalidates the imported knowledge;
-    /// the result then carries the object key of the stale knowledge text so it can be removed.
+    /// Updates the editable details. Changing the article invalidates the imported knowledge and its summary;
+    /// the result then carries their object keys so they can be removed.
     /// </summary>
-    public Result<string?> Update(string displayName, IEnumerable<string> aliases, WikipediaArticle article)
+    public Result<IReadOnlyList<string>> Update(string displayName, IEnumerable<string> aliases, WikipediaArticle article)
     {
         ArgumentNullException.ThrowIfNull(article);
 
         var names = NormalizeNames(displayName, aliases);
         if (names.IsFailure)
         {
-            return Result.Failure<string?>(names.Error);
+            return Result.Failure<IReadOnlyList<string>>(names.Error);
         }
 
         DisplayName = names.Value.DisplayName;
         Aliases = names.Value.Aliases;
 
-        string? staleKnowledgeKey = null;
+        IReadOnlyList<string> staleKeys = [];
         if (article != Article)
         {
             Article = article;
-            staleKnowledgeKey = Knowledge?.ObjectKey;
+            staleKeys = new[] { Knowledge?.ObjectKey, Summary?.ObjectKey }.OfType<string>().ToArray();
             Knowledge = null;
+            Summary = null;
         }
 
-        return Result.Success(staleKnowledgeKey);
+        return Result.Success(staleKeys);
     }
 
     /// <summary>Stores new knowledge and returns the object key of the replaced text, if any.</summary>
@@ -93,6 +97,16 @@ public sealed class Person : Entity<Guid>
         var previous = Knowledge?.ObjectKey;
         Knowledge = new PersonKnowledge(objectKey, revisionId, length, fetchedAt);
         return previous == objectKey ? null : previous;
+    }
+
+    /// <summary>Stores a new summary and returns the object key of the replaced summary, if any.</summary>
+    public string? AttachSummary(PersonKnowledgeSummary summary)
+    {
+        ArgumentNullException.ThrowIfNull(summary);
+
+        var previous = Summary?.ObjectKey;
+        Summary = summary;
+        return previous == summary.ObjectKey ? null : previous;
     }
 
     /// <summary>Stores a new image and returns the object key of the replaced image, if any.</summary>

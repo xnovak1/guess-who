@@ -29,7 +29,7 @@ public sealed class CatalogApi(
     public async Task<string?> GetPersonKnowledgeAsync(Guid personId, CancellationToken cancellationToken)
     {
         var person = await persons.GetAsync(personId, cancellationToken);
-        return person is null ? null : await KnowledgeReader.ReadAsync(storage, person, cancellationToken);
+        return person is null ? null : await KnowledgeReader.ReadSummaryAsync(storage, person, cancellationToken);
     }
 
     public async Task<PersonImageContent?> OpenPersonImageAsync(Guid personId, CancellationToken cancellationToken)

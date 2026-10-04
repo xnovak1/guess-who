@@ -23,6 +23,9 @@ internal sealed class CatalogTestContext
         Wikipedia = Substitute.For<IWikipediaClient>();
         Wikipedia.GetLeadImageAsync(Arg.Any<WikipediaArticle>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<DownloadedImage>(WikipediaErrors.NoLeadImage));
+        Summarizer = Substitute.For<IKnowledgeSummarizer>();
+        Summarizer.SummarizeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => Result.Success(SummaryOf(call.ArgAt<string>(1))));
     }
 
     public FakeTimeProvider Time { get; }
@@ -41,10 +44,13 @@ internal sealed class CatalogTestContext
 
     public IWikipediaClient Wikipedia { get; }
 
+    /// <summary>Summarizes every text to <see cref="SummaryOf"/> unless a test says otherwise.</summary>
+    public IKnowledgeSummarizer Summarizer { get; }
+
     public CatalogOptions Options { get; } = new();
 
     public PersonKnowledgeImporter Importer => new(
-        Persons, UnitOfWork, Storage, Wikipedia, Clock, Microsoft.Extensions.Options.Options.Create(Options),
+        Persons, UnitOfWork, Storage, Wikipedia, Summarizer, Clock, Microsoft.Extensions.Options.Options.Create(Options),
         NullLogger<PersonKnowledgeImporter>.Instance);
 
     public PersonCommands PersonCommands => new(
@@ -65,11 +71,22 @@ internal sealed class CatalogTestContext
             var key = $"knowledge/{person.Id}/1.txt";
             Storage.Objects[key] = (System.Text.Encoding.UTF8.GetBytes($"# {name}\n"), "text/plain; charset=utf-8");
             person.AttachKnowledge(key, 1, name.Length + 3, Now);
+
+            var summaryKey = $"knowledge/{person.Id}/1.summary.json";
+            var summary = SummaryOf($"# {name}\n");
+            Storage.Objects[summaryKey] = (System.Text.Encoding.UTF8.GetBytes(summary), "application/json; charset=utf-8");
+            person.AttachSummary(new PersonKnowledgeSummary(summaryKey, 1, summary.Length, Now));
         }
 
         Persons.Add(person);
         return person;
     }
+
+    public static string SummaryOf(string text) => $$"""{"summary":{{System.Text.Json.JsonSerializer.Serialize(text)}}}""";
+
+    public void SummarizerFails(Error error) =>
+        Summarizer.SummarizeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<string>(error));
 
     public void ArticleReturns(string text, long revisionId = 42) =>
         Wikipedia.GetArticleAsync(Arg.Any<WikipediaArticle>(), Arg.Any<CancellationToken>())

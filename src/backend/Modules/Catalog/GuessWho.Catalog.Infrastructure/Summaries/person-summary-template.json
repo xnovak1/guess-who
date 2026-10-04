@@ -1,0 +1,81 @@
+{
+  "full_name": "Full name as commonly known",
+  "birth_name": "Name at birth, if different",
+  "other_names": ["Nicknames, stage names, pen names, titles"],
+  "gender": "male | female | non-binary | other",
+  "is_real_person": "true, or false for fictional, legendary or disputed figures",
+  "is_alive": "true | false",
+  "birth": {
+    "date": "YYYY-MM-DD",
+    "place": "City or town",
+    "country": "Country as named today"
+  },
+  "death": {
+    "date": "YYYY-MM-DD",
+    "age": "Age at death",
+    "place": "City or town",
+    "country": "Country as named today",
+    "cause": "Cause or manner of death"
+  },
+  "nationalities": ["Citizenships held during their life"],
+  "ethnicity_or_heritage": ["Ethnic, national or cultural heritage the article mentions"],
+  "languages": ["Languages they spoke or worked in"],
+  "religion": "Religion or belief, if the article mentions it",
+  "appearance": ["Physical traits the article mentions: height, hair, beard, glasses, disabilities, signature clothing"],
+  "historical_period": "Era or century they are associated with",
+  "continents_lived_on": ["Continents they lived on"],
+  "residences": ["Places they lived, most important first"],
+  "education": [
+    {
+      "institution": "School or university",
+      "field_or_degree": "Field of study or degree",
+      "years": "YYYY-YYYY"
+    }
+  ],
+  "occupations": ["Professions and roles, main one first"],
+  "fields": ["Domains of their work, e.g. physics, pop music, football, politics"],
+  "active_years": "YYYY-YYYY or YYYY-present",
+  "known_for": ["The main reasons they are famous, one short fact each"],
+  "notable_works": [
+    {
+      "title": "Title of the work, invention, discovery or creation",
+      "type": "Book, film, album, song, painting, theory, invention, building, ...",
+      "year": "YYYY"
+    }
+  ],
+  "positions_held": [
+    {
+      "position": "Office, title or role",
+      "organization": "Country, company, team, institution",
+      "years": "YYYY-YYYY"
+    }
+  ],
+  "organizations": ["Companies, teams, bands, parties, institutions and movements they belonged to or founded"],
+  "political_views": ["Political affiliation or notable views"],
+  "awards_and_honors": [
+    {
+      "name": "Award or honor",
+      "year": "YYYY"
+    }
+  ],
+  "records_and_firsts": ["Records, firsts and superlatives"],
+  "family": {
+    "parents": ["Name and occupation"],
+    "siblings": ["Name and relation"],
+    "spouses": ["Name and years of marriage"],
+    "children_count": "Number of children",
+    "children": ["Notable children"],
+    "notable_relatives": ["Other famous relatives and the relation"]
+  },
+  "relationships": ["Notable partners, friends, rivals, mentors and collaborators"],
+  "personal_life": ["Hobbies, health, pets, wealth and other personal facts"],
+  "controversies_and_legal": ["Scandals, criminal charges, imprisonments, lawsuits"],
+  "timeline": [
+    {
+      "year": "YYYY",
+      "event": "Key life event"
+    }
+  ],
+  "legacy": ["Things named after them, portrayals in films or books, lasting influence"],
+  "trivia": ["Other distinctive facts a player might ask about"]
+}

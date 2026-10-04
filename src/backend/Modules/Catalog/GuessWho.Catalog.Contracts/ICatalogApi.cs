@@ -9,7 +9,10 @@ public interface ICatalogApi
     /// </summary>
     Task<PuzzleDto?> GetPuzzleAsync(DateOnly date, CancellationToken cancellationToken);
 
-    /// <summary>The Wikipedia-derived plain-text knowledge of a person, or <c>null</c> if not imported.</summary>
+    /// <summary>
+    /// The knowledge of a person as a compact JSON fact sheet summarizing their Wikipedia article, or <c>null</c>
+    /// if it has not been created yet.
+    /// </summary>
     Task<string?> GetPersonKnowledgeAsync(Guid personId, CancellationToken cancellationToken);
 
     /// <summary>Opens the face photo of a person, or returns <c>null</c> if there is none.</summary>

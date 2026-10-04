@@ -75,11 +75,25 @@ public class CatalogAdminTests(ApiFactory factory)
         created.Person.IsPlayable.ShouldBeTrue();
         created.Person.HasImage.ShouldBeTrue();
         created.Person.Knowledge!.RevisionId.ShouldBe(100);
+        created.Person.Summary!.RevisionId.ShouldBe(100);
         created.Import!.ImageImported.ShouldBeTrue();
+        created.Import.SummaryError.ShouldBeNull();
         created.ImportError.ShouldBeNull();
 
         var knowledge = await _admin.GetStringAsync(new Uri($"{Persons}/{created.Person.Id}/knowledge", UriKind.Relative), Ct);
         knowledge.ShouldBe(StubWikipediaClient.ArticleText(title, 100));
+
+        var summary = await _admin.GetAsync(new Uri($"{Persons}/{created.Person.Id}/knowledge/summary", UriKind.Relative), Ct);
+        summary.Content.Headers.ContentType!.MediaType.ShouldBe("application/json");
+        using (var json = JsonDocument.Parse(await summary.Content.ReadAsStringAsync(Ct)))
+        {
+            json.RootElement.GetProperty("full_name").GetString().ShouldBe("Marie Curie");
+        }
+
+        // Other modules (the game) get the summary, never the whole article.
+        using var scope = factory.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<ICatalogApi>().GetPersonKnowledgeAsync(created.Person.Id, Ct))
+            .ShouldBe(await summary.Content.ReadAsStringAsync(Ct));
 
         var image = await _admin.GetAsync(new Uri($"{Persons}/{created.Person.Id}/image", UriKind.Relative), Ct);
         image.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
@@ -135,6 +149,37 @@ public class CatalogAdminTests(ApiFactory factory)
         created.ImportError!.Code.ShouldBe("wikipedia.article_not_found");
         (await _admin.GetAsync(new Uri($"{Persons}/{created.Person.Id}", UriKind.Relative), Ct))
             .StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task SummaryFailure_KeepsArticle_PersonIsNotPlayableUntilSummarized()
+    {
+        var name = $"Unsummarized {Guid.NewGuid():N}";
+        factory.Summarizer.SetFailing(name);
+
+        var created = await CreatePersonAsync(name: name);
+
+        created.ImportError.ShouldBeNull();
+        created.Import!.SummaryError!.Code.ShouldBe("knowledge_summary.timeout");
+        created.Person.Knowledge.ShouldNotBeNull();
+        created.Person.Summary.ShouldBeNull();
+        created.Person.IsPlayable.ShouldBeFalse();
+        (await _admin.GetAsync(new Uri($"{Persons}/{created.Person.Id}/knowledge/summary", UriKind.Relative), Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        var failed = await _admin.PostAsync(
+            new Uri($"{Persons}/{created.Person.Id}/knowledge/summarize", UriKind.Relative), null, Ct);
+        (await ProblemCodeAsync(failed)).ShouldBe("knowledge_summary.timeout");
+
+        factory.Summarizer.SetFailing(name, false);
+        var summarize = await _admin.PostAsync(
+            new Uri($"{Persons}/{created.Person.Id}/knowledge/summarize", UriKind.Relative), null, Ct);
+
+        summarize.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await summarize.Content.ReadFromJsonAsync<KnowledgeSummaryResult>(Json, Ct))!.RevisionId.ShouldBe(100);
+        var person = (await _admin.GetFromJsonAsync<PersonDetails>($"{Persons}/{created.Person.Id}", Json, Ct))!;
+        person.Summary.ShouldNotBeNull();
+        person.IsPlayable.ShouldBeTrue();
     }
 
     [Fact]

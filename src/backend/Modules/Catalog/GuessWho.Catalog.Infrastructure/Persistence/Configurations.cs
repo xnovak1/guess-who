@@ -32,6 +32,15 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
         });
         builder.Navigation(p => p.Knowledge).IsRequired(false);
 
+        builder.OwnsOne(p => p.Summary, summary =>
+        {
+            summary.Property(k => k.ObjectKey).HasColumnName("summary_object_key").HasMaxLength(500).IsRequired();
+            summary.Property(k => k.RevisionId).HasColumnName("summary_revision_id");
+            summary.Property(k => k.Length).HasColumnName("summary_length");
+            summary.Property(k => k.CreatedAt).HasColumnName("summary_created_at");
+        });
+        builder.Navigation(p => p.Summary).IsRequired(false);
+
         builder.OwnsOne(p => p.Image, image =>
         {
             image.Property(i => i.ObjectKey).HasColumnName("image_object_key").HasMaxLength(500).IsRequired();

@@ -73,7 +73,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 Then open `http://<host>:8080` (or your `HTTP_PORT`).
 
-- **Configuration:** everything comes from `deploy/.env`; see `deploy/.env.example` for every setting. The compose file maps them to the backend's settings (`S3__*`, `AnswerEngine__*`, `Identity__Admin__*`, …). If S3 settings are missing, the backend stops at startup with a clear message.
+- **Configuration:** everything comes from `deploy/.env`; see `deploy/.env.example` for every setting. The compose file maps them to the backend's settings (`S3__*`, `AnswerEngine__*`, `Catalog__Summarizer__*`, `Identity__Admin__*`, …). If S3 settings are missing, the backend stops at startup with a clear message.
 - **First start:** migrations run automatically, the admin account is created (when `ADMIN_PASSWORD` is set), and the bundled famous people are imported from Wikipedia (`SEED_CATALOG`). The import takes a minute or two.
 - **Data:** the volume `db-data` holds the database. `data-protection-keys` holds the keys of the sign-in and antiforgery cookies, so restarts do not sign anyone out.
 - **HTTPS:** nginx speaks plain HTTP. Put a TLS-terminating proxy or load balancer in front; nginx passes its `X-Forwarded-Proto` on, so cookies are marked `Secure`. Client IPs for rate limiting come from `X-Forwarded-For`.
@@ -117,7 +117,7 @@ Deployments run one at a time in merge order. A failed test or deployment shows 
 - Players ask yes/no questions at `POST /api/game/today/questions`. The current state is at `GET /api/game/today`; the photo at `GET /api/game/today/image` is served only after the player has guessed the person.
 - Anonymous players are identified by a random HttpOnly cookie (`gw_pid`); signed-in users play as themselves.
 - A correct guess is decided deterministically by the name matcher, never by the LLM. The matcher accepts the full name, an alias or the surname, in phrases like "Is it …?". It ignores case, diacritics and suffixes like "Jr.", and tolerates one typo in longer names.
-- Every other question goes to the answer engine, grounded in the Wikipedia knowledge text. The answer then passes deterministic checks:
+- Every other question goes to the answer engine, grounded in the person's knowledge summary (a compact JSON fact sheet made from the Wikipedia article, see [Knowledge summaries](#knowledge-summaries)). The answer then passes deterministic checks:
   - output that is not exactly yes/no/dont_know becomes *I don't know*;
   - guessing another person from the catalog is always *No*;
   - output that mentions the person's name is discarded (*I don't know*);
@@ -135,7 +135,7 @@ The LLM provider is configuration only (`AnswerEngine` section):
 | `ApiKey` | Required for OpenAI, Anthropic, OpenRouter and Jev (an OpenRouter key); optional for self-hosted servers |
 | `TimeoutSeconds`, `MaxOutputTokens`, `Temperature`, `ReasoningEffort`, `UseJsonSchema` | Tuning; `Temperature` and `ReasoningEffort` (`None` … `ExtraHigh`) are sent only when set, since some models reject them |
 
-Jev generates no text: it picks `yes`, `no` or `dont_know` with a probability, so its answers never need parsing. Its request is limited to roughly 32k tokens of knowledge text; longer articles fail and are answered *I don't know*.
+Jev generates no text: it picks `yes`, `no` or `dont_know` with a probability, so its answers never need parsing. Its request is limited to roughly 32k tokens of knowledge text, which the summaries stay well below.
 
 For local development, put the settings in the AppHost's user-secrets; the AppHost passes them to the backend:
 
@@ -153,12 +153,12 @@ dotnet user-secrets set "Parameters:answer-engine-api-key" "<your key>" --projec
 
 LLM calls are traced (`GuessWho.Game.AnswerEngine` source), so their latency and token usage show up in the Aspire dashboard. To check a real provider, set `AnswerEngine__Provider`, `AnswerEngine__Model` and `AnswerEngine__ApiKey` as environment variables and run the integration tests; `LiveAnswerEngineTests` then calls the model, which costs money. Otherwise those tests are skipped.
 
-To compare models on accuracy, latency and cost, run the opt-in performance test on Marie Curie's full article; see [src/backend/tests/GuessWho.PerformanceTests/README.md](src/backend/tests/GuessWho.PerformanceTests/README.md). Results go to `perf-results/`.
+To compare models on accuracy, latency and cost, run the opt-in performance test on Marie Curie's knowledge summary; see [src/backend/tests/GuessWho.PerformanceTests/README.md](src/backend/tests/GuessWho.PerformanceTests/README.md). Results go to `perf-results/`.
 
 ## Catalog (famous people)
 
-- Each person links to an English (or other language) Wikipedia article. On create and on refresh, the backend downloads the article through the MediaWiki REST API. It turns the article into plain text: infobox facts first, then the sections, with references, navboxes, media and bibliography removed. The text is stored in S3 as `knowledge/{personId}/{revisionId}.txt`. That text is the only source of truth for answers. People without a photo get the Wikipedia lead image, stored under `images/{personId}/…`.
-- In the admin dashboard's **People** tab, **Add person** takes a pasted Wikipedia link (desktop or mobile, any language edition). The display name defaults to the article title without its disambiguation suffix (`Prince_(musician)` becomes "Prince"). Admins can list other accepted names, and can change them later by clicking a person's name. The same dialog makes a person inactive or deletes them, after a confirmation. Deleting also removes their article text and photo from S3. People who have been scheduled as a daily puzzle cannot be deleted, because the game history refers to them; make them inactive instead. A guess counts as correct when it matches any accepted name, ignoring case. The same article cannot be added twice.
+- Each person links to an English (or other language) Wikipedia article. On create and on refresh, the backend downloads the article through the MediaWiki REST API. It turns the article into plain text: infobox facts first, then the sections, with references, navboxes, media and bibliography removed. The text is stored in S3 as `knowledge/{personId}/{revisionId}.txt`. Right after, the knowledge summarizer turns it into a compact JSON fact sheet, stored as `knowledge/{personId}/{revisionId}.summary.json`. The summary is the only source of truth for answers, and a person is playable only once it exists. People without a photo get the Wikipedia lead image, stored under `images/{personId}/…`.
+- In the admin dashboard's **People** tab, **Add person** takes a pasted Wikipedia link (desktop or mobile, any language edition). The display name defaults to the article title without its disambiguation suffix (`Prince_(musician)` becomes "Prince"). Admins can list other accepted names, and can change them later by clicking a person's name. The same dialog makes a person inactive or deletes them, after a confirmation. Deleting also removes their article text, summary and photo from S3. People who have been scheduled as a daily puzzle cannot be deleted, because the game history refers to them; make them inactive instead. A guess counts as correct when it matches any accepted name, ignoring case. The same article cannot be added twice.
 - In Development, the backend seeds the 30 people listed in `Catalog.Infrastructure/Seeding/persons.json` in the background on startup (`Catalog:Seed:Enabled`).
 - Each UTC day has one puzzle. A day without a scheduled person gets one chosen and stored on first access: people never used before come first, then those used longest ago.
 - Admin API (`Admin` role), under `/api/catalog/admin`:
@@ -168,8 +168,9 @@ To compare models on accuracy, latency and cost, run the opt-in performance test
 | `GET/POST /persons`, `GET/PUT/DELETE /persons/{id}` | Manage people (name, aliases, Wikipedia language + title, active) |
 | `POST /persons/from-wikipedia` | Add a person from an article link (`wikipediaUrl`, optional `displayName`, `aliases`); stores the article text and lead photo in S3 |
 | `PUT /persons/{id}/image` | Upload a photo (raw body, `image/jpeg`, `image/png` or `image/webp`) |
-| `GET /persons/{id}/image`, `GET /persons/{id}/knowledge` | Inspect stored photo / knowledge text |
-| `POST /persons/{id}/knowledge/refresh` | Re-import the latest Wikipedia revision |
+| `GET /persons/{id}/image`, `GET /persons/{id}/knowledge`, `GET /persons/{id}/knowledge/summary` | Inspect stored photo / knowledge text / knowledge summary |
+| `POST /persons/{id}/knowledge/refresh` | Re-import the latest Wikipedia revision and summarize it |
+| `POST /persons/{id}/knowledge/summarize` | Summarize the stored article again (e.g. after a failure or a template change) |
 | `GET /puzzles?from=&to=`, `PUT /puzzles/{yyyy-MM-dd}` | View / set the schedule (future days; today only before it is resolved) |
 
 Schema changes use EF Core migrations per module:
@@ -179,6 +180,22 @@ dotnet ef migrations add <Name> --project src/backend/Modules/Catalog/GuessWho.C
 ```
 
 The backend applies migrations on startup; turn this off with `Database:MigrateOnStartup=false`.
+
+### Knowledge summaries
+
+Whole Wikipedia articles can exceed 50k tokens, and the answer engine reads the knowledge on every question. So each article is condensed once, on import, into a JSON fact sheet that follows the same template for everyone. The summarizer is a separate model from the answer engine, configured in the `Catalog:Summarizer` section (`KNOWLEDGE_SUMMARIZER_*` in `deploy/.env`):
+
+| Setting | Meaning |
+|---|---|
+| `Provider` | `Fake` (default; no LLM, the "summary" is the start of the article), `OpenRouter`, `OpenAICompatible`, `Anthropic`, `Ollama` |
+| `Model`, `Endpoint`, `ApiKey` | As for the answer engine. The model must fit a whole article: use a context window of at least 128k tokens |
+| `TimeoutSeconds` (300), `MaxOutputTokens` (8192), `Temperature`, `ReasoningEffort`, `UseJsonMode` (true) | Tuning |
+| `TemplatePath` | Template file to use instead of the bundled one |
+| `BackfillOnStartup` (true) | On startup, summarize every stored article that has no summary yet |
+
+The template is [`Summaries/person-summary-template.json`](src/backend/Modules/Catalog/GuessWho.Catalog.Infrastructure/Summaries/person-summary-template.json) in `Catalog.Infrastructure`. Its keys are the fields every summary has; its values tell the model what to put there. Edit it freely (it must stay a JSON object), then call `POST /persons/{id}/knowledge/summarize` to redo existing summaries. In Docker, mount your own file and point `KNOWLEDGE_SUMMARIZER_TEMPLATE_PATH` at it to change the template without rebuilding.
+
+If summarizing fails, the article is still stored and the import result carries `summaryError`. The person keeps any previous summary; a person without one is not playable until a refresh, `summarize` call or the next startup succeeds. Summarizer calls are traced under `GuessWho.Catalog.KnowledgeSummarizer`. For local development, use the AppHost's user-secrets as for the answer engine: `Catalog:Summarizer:Provider`, `Catalog:Summarizer:Model` and `Parameters:knowledge-summarizer-api-key`.
 
 ## Accounts (Identity)
 

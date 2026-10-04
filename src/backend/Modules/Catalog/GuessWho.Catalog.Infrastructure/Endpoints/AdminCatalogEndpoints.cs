@@ -35,7 +35,12 @@ internal static class AdminCatalogEndpoints
         persons.MapPut("/{id:guid}/image", UploadImage)
             .WithDescription("Replaces the photo. The body is the raw image; Content-Type must be image/jpeg, image/png or image/webp.");
         persons.MapGet("/{id:guid}/knowledge", GetKnowledge);
-        persons.MapPost("/{id:guid}/knowledge/refresh", RefreshKnowledge);
+        persons.MapPost("/{id:guid}/knowledge/refresh", RefreshKnowledge)
+            .WithDescription("Downloads the latest article revision, stores it and summarizes it again.");
+        persons.MapGet("/{id:guid}/knowledge/summary", GetKnowledgeSummary)
+            .WithDescription("The compact JSON fact sheet the answer engine reads.");
+        persons.MapPost("/{id:guid}/knowledge/summarize", SummarizeKnowledge)
+            .WithDescription("Creates the summary again from the stored article, without contacting Wikipedia.");
 
         var puzzles = admin.MapGroup("/puzzles");
         puzzles.MapGet("/", ListPuzzles);
@@ -176,6 +181,20 @@ internal static class AdminCatalogEndpoints
         Guid id, PersonKnowledgeImporter importer, CancellationToken cancellationToken)
     {
         var result = await importer.ImportAsync(id, cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
+    }
+
+    private static async Task<Results<ContentHttpResult, ProblemHttpResult>> GetKnowledgeSummary(
+        Guid id, PersonQueries queries, CancellationToken cancellationToken)
+    {
+        var summary = await queries.GetKnowledgeSummaryAsync(id, cancellationToken);
+        return summary.IsSuccess ? TypedResults.Text(summary.Value, "application/json; charset=utf-8") : summary.Error.ToProblem();
+    }
+
+    private static async Task<Results<Ok<KnowledgeSummaryResult>, ProblemHttpResult>> SummarizeKnowledge(
+        Guid id, PersonKnowledgeImporter importer, CancellationToken cancellationToken)
+    {
+        var result = await importer.SummarizeAsync(id, cancellationToken);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
     }
 

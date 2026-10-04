@@ -29,6 +29,16 @@
               <span class="badge no">Not saved</span> {{ done.importError?.description }}
             }
           </dd>
+          @if (done.import) {
+            <dt>Summary</dt>
+            <dd>
+              @if (summaryLength(); as length) {
+                <span class="badge yes">Saved</span> {{ length | number }} characters
+              } @else {
+                <span class="badge no">Missing</span> {{ done.import.summaryError?.description }}
+              }
+            </dd>
+          }
           <dt>Photo</dt>
           <dd>
             @if (done.person.hasImage) {
@@ -47,10 +57,31 @@
       </div>
 
       @if (done.import?.exceedsRecommendedLength) {
-        <p class="hint">The article is long, so answers about this person will cost more.</p>
+        <p class="hint">The article is long, so summarizing it costs more.</p>
+      }
+
+      @if (done.import && !summaryLength()) {
+        <p class="hint">
+          Without a summary the person can't be the daily puzzle. Try again now, or it is retried
+          when the backend restarts.
+        </p>
+      }
+
+      @if (error(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
       }
 
       <div class="actions">
+        @if (done.import && !summaryLength()) {
+          <button
+            type="button"
+            class="ghost"
+            [disabled]="summarizing()"
+            (click)="summarize(done.person.id)"
+          >
+            {{ summarizing() ? 'Summarizing…' : 'Retry summary' }}
+          </button>
+        }
         <button type="button" class="primary" (click)="close()">Done</button>
       </div>
     </div>
@@ -62,8 +93,8 @@
       </div>
 
       <p class="warning">
-        This removes {{ current.displayName }} from the catalog, together with the article text and
-        photo stored in S3. It can't be undone.
+        This removes {{ current.displayName }} from the catalog, together with the article text, its
+        summary and photo stored in S3. It can't be undone.
       </p>
 
       @if (error(); as message) {
@@ -95,6 +126,22 @@
           <a class="article" [href]="current.wikipediaUrl" target="_blank" rel="noopener">{{
             current.wikipediaUrl
           }}</a>
+          @if (current.knowledge && !summaryLength()) {
+            <p class="summary-missing">
+              <span class="badge no">No summary</span>
+              <span class="hint">Not playable until the article is summarized.</span>
+              <button
+                type="button"
+                class="button"
+                [disabled]="summarizing()"
+                (click)="summarize(current.id)"
+              >
+                {{ summarizing() ? 'Summarizing…' : 'Create summary' }}
+              </button>
+            </p>
+          } @else if (summarized()) {
+            <p class="hint ok">Summary created.</p>
+          }
         } @else if (loading()) {
           <p class="muted">Loading…</p>
         }
@@ -115,7 +162,7 @@
           } @else if (url().trim()) {
             <span class="hint bad">This is not a link to a Wikipedia article.</span>
           } @else {
-            <span class="hint">The article text and its photo are saved to S3.</span>
+            <span class="hint">The article text, its summary and its photo are saved to S3.</span>
           }
         </label>
       }

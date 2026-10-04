@@ -11,5 +11,12 @@
     "ReasoningEffort": null,
     "UseJsonSchema": true,
     "TimeoutSeconds": 30
+  },
+  "Catalog": {
+    "Summarizer": {
+      "Provider": "OpenRouter",
+      "Model": "google/gemini-2.5-flash",
+      "ApiKey": "sk-or-..."
+    }
   }
 }

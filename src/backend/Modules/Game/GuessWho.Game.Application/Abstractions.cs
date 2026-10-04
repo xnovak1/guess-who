@@ -36,7 +36,9 @@ public interface IAnswerEngine
     Task<EngineAnswer> AnswerAsync(AnswerRequest request, CancellationToken cancellationToken);
 }
 
-/// <param name="KnowledgeText">The only source of truth the answer may be based on.</param>
+/// <param name="KnowledgeText">
+/// The only source of truth the answer may be based on: a JSON fact sheet summarizing the person's Wikipedia article.
+/// </param>
 public sealed record AnswerRequest(string Question, string PersonName, string KnowledgeText);
 
 /// <param name="RawOutput">What the engine produced, verbatim; <c>null</c> when it failed.</param>

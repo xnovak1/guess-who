@@ -1,8 +1,9 @@
 # Answer engine performance test
 
-Evaluates one answer-engine configuration (provider + model + settings) on Marie Curie's **full** Wikipedia
-article, the same ~30k-token text the game sends. Every question goes through the app's own engine and
-`AnswerVerifier`, exactly as in `GameService`, so the results are what players would see.
+Evaluates one answer-engine configuration (provider + model + settings) on the **knowledge summary** of Marie
+Curie's Wikipedia article: the compact JSON fact sheet the game sends, never the full article. Every question goes
+through the app's own engine and `AnswerVerifier`, exactly as in `GameService`, so the results are what players
+would see.
 
 It calls a paid API, so it is **opt-in** and meant to run locally. In CI (and in a normal `dotnet test`) it is
 skipped because `Performance:Enabled` is not set.
@@ -31,7 +32,7 @@ The verifier rules that fired and the upstream provider that OpenRouter routed t
 ## Run it
 
 1. Copy `perfsettings.example.json` to `perfsettings.local.json` (git-ignored) in this folder and fill in the
-   OpenRouter key and model. Environment variables override the file, so you can switch the model per run
+   OpenRouter key and the models of the answer engine and the summarizer. Environment variables override the file, so you can switch the model per run
    without editing it.
 2. Run:
 
@@ -46,14 +47,20 @@ The verifier rules that fired and the upstream provider that OpenRouter routed t
    AnswerEngine__Provider=OpenRouter \
    AnswerEngine__Model=google/gemini-2.5-flash-lite \
    AnswerEngine__ApiKey=sk-or-... \
+   Catalog__Summarizer__Provider=OpenRouter \
+   Catalog__Summarizer__Model=google/gemini-2.5-flash \
+   Catalog__Summarizer__ApiKey=sk-or-... \
    dotnet test --project src/backend/tests/GuessWho.PerformanceTests
    ```
 
    PowerShell: `$env:AnswerEngine__Model = "openai/gpt-5.4-nano"` and so on, then the same `dotnet test`.
 
 The first run downloads the article with the app's Wikipedia importer and saves it as
-`Data/knowledge/en.Marie_Curie.rev<revision>.txt`. Later runs reuse it, so every model sees the same text. Commit
-it to share the exact text, or delete it to test a newer revision.
+`Data/knowledge/en.Marie_Curie.rev<revision>.txt`. It then summarizes it with the app's summarizer and template and
+saves the result as `Data/knowledge/en.Marie_Curie.rev<revision>.<summarizer-model>.<template-hash>.summary.json`.
+Later runs reuse both, so every answer-engine model sees the same summary; summarizing costs only once. Changing the
+summarizer model or editing the template creates a new summary file. Commit the files to share the exact text, or
+delete them to test a newer revision or redo the summary.
 
 ## Settings
 
@@ -64,8 +71,11 @@ it to share the exact text, or delete it to test a newer revision.
 | `Performance:Label` | Free text stored with the results, e.g. `reasoning-low` |
 | `Performance:OutputDirectory` | Defaults to `perf-results/` at the repository root (git-ignored) |
 | `AnswerEngine:*` | Same as the app: `Provider`, `Model`, `ApiKey`, `Endpoint`, `ReasoningEffort`, `UseJsonSchema`, `Temperature`, `MaxOutputTokens`, `TimeoutSeconds` |
+| `Catalog:Summarizer:*` | Same as the app: `Provider`, `Model`, `ApiKey`, `Endpoint`, `ReasoningEffort`, `UseJsonMode`, `MaxOutputTokens`, `TimeoutSeconds`, `TemplatePath`. Required for a real answer engine |
 
-`AnswerEngine:Provider=Fake` runs the harness for free (keyword matching, no API) to check the setup.
+`AnswerEngine:Provider=Fake` with the default `Catalog:Summarizer:Provider=Fake` runs the harness for free (keyword
+matching, no API) to check the setup. A real answer engine with the fake summarizer is refused, because the fake
+"summary" is just the start of the article.
 
 ## Models to compare
 
@@ -77,7 +87,7 @@ Through OpenRouter (check the exact ids at https://openrouter.ai/models):
 | `OpenRouter` | `openai/gpt-5.4-nano` | Reasoning model: try `ReasoningEffort` `Low` / `None` |
 | `OpenRouter` | `deepseek/...` (V4 Flash) | Very cheap cached input; set `UseJsonSchema=false` if it rejects the schema |
 | `OpenRouter` | `anthropic/claude-haiku-4.5` | Quality reference; no prompt caching through this app |
-| `Jev` | `typesafe/jev-1.13` | Decision model via OpenRouter's Decisions API; state is limited to about 32k tokens |
+| `Jev` | `typesafe/jev-1.13` | Decision model via OpenRouter's Decisions API; state is limited to about 32k tokens (summaries fit easily) |
 
 ## Results
 

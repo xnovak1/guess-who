@@ -9,7 +9,8 @@ using Microsoft.Extensions.Options;
 namespace GuessWho.Game.Infrastructure.AnswerEngines;
 
 /// <summary>
-/// Answers with a large language model, grounded in the person's Wikipedia knowledge text.
+/// Answers with a large language model, grounded in the person's knowledge: a JSON fact sheet summarizing
+/// their Wikipedia article.
 /// Provider-agnostic: it only talks to an <see cref="IChatClient"/>.
 /// </summary>
 internal sealed partial class LlmAnswerEngine(
@@ -35,7 +36,7 @@ internal sealed partial class LlmAnswerEngine(
 
         var settings = options.Value;
         // The system message is identical for every question of the day, the varying question comes last;
-        // providers that cache prompt prefixes can reuse the large knowledge text.
+        // providers that cache prompt prefixes can reuse the knowledge text.
         List<ChatMessage> messages =
         [
             new(ChatRole.System, SystemPrompt(request.PersonName, request.KnowledgeText, clock.Today)),
@@ -89,8 +90,9 @@ internal sealed partial class LlmAnswerEngine(
         You are the answer engine of a guessing game. Players try to identify a famous person by asking
         yes/no questions. The person is {personName}. Today is {today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.
 
-        Base every answer on the reference text below (taken from Wikipedia) and on facts that follow directly
-        from it (for example, someone who died in 1934 is not alive today).
+        Base every answer on the reference below (a JSON fact sheet summarizing the person's Wikipedia article)
+        and on facts that follow directly from it (for example, someone who died in 1934 is not alive today).
+        A null value or empty list means the fact is unknown, not that it is false.
 
         Rules:
         - Answer "yes" or "no" only when the reference text clearly supports it.

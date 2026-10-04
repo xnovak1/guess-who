@@ -37,6 +37,7 @@ const candidate: PersonRow = {
   isActive: true,
   isPlayable: true,
   hasImage: true,
+  hasSummary: true,
   knowledgeFetchedAt: '2026-09-30T10:00:00Z',
   status: 'NotAssigned',
   lastPlayed: null,
