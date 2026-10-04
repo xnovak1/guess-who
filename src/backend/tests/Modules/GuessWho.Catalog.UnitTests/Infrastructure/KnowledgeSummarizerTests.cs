@@ -79,8 +79,14 @@ public sealed class LlmKnowledgeSummarizerTests : IDisposable
     {
         _chat.Reply = "{}";
         _chat.FinishReason = ChatFinishReason.Length;
+        _chat.Usage = new UsageDetails { OutputTokenCount = 8192, ReasoningTokenCount = 7900 };
 
-        (await Summarizer.SummarizeAsync("Marie Curie", Article, Ct)).Error.ShouldBe(KnowledgeSummaryErrors.Truncated);
+        var error = (await Summarizer.SummarizeAsync("Marie Curie", Article, Ct)).Error;
+
+        error.Code.ShouldBe(KnowledgeSummaryErrors.Truncated.Code);
+        error.Description.ShouldContain("generated 8192 tokens, 7900 of them reasoning");
+        error.Description.ShouldContain("MaxOutputTokens");
+        error.Description.ShouldContain("ReasoningEffort");
     }
 
     [Fact]
@@ -130,6 +136,8 @@ public sealed class LlmKnowledgeSummarizerTests : IDisposable
 
         public ChatFinishReason? FinishReason { get; set; } = ChatFinishReason.Stop;
 
+        public UsageDetails? Usage { get; set; }
+
         public Exception? Throw { get; set; }
 
         public TimeSpan Delay { get; set; }
@@ -153,7 +161,7 @@ public sealed class LlmKnowledgeSummarizerTests : IDisposable
                 throw Throw;
             }
 
-            return new ChatResponse(new ChatMessage(ChatRole.Assistant, Reply)) { FinishReason = FinishReason };
+            return new ChatResponse(new ChatMessage(ChatRole.Assistant, Reply)) { FinishReason = FinishReason, Usage = Usage };
         }
 
         public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(

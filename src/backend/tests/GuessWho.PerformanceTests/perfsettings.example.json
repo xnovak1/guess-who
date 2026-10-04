@@ -16,7 +16,9 @@
     "Summarizer": {
       "Provider": "OpenRouter",
       "Model": "google/gemini-2.5-flash",
-      "ApiKey": "sk-or-..."
+      "ApiKey": "sk-or-...",
+      "ReasoningEffort": "Low",
+      "MaxOutputTokens": 16384
     }
   }
 }

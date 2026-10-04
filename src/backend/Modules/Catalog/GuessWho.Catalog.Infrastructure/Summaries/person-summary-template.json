@@ -8,23 +8,29 @@
   "birth": {
     "date": "YYYY-MM-DD",
     "place": "City or town",
-    "country": "Country as named today"
+    "country_then": "Country or state as it was called at the time, e.g. Russian Empire (Congress Poland)",
+    "country_today": "Country it lies in today"
   },
   "death": {
     "date": "YYYY-MM-DD",
     "age": "Age at death",
     "place": "City or town",
     "country": "Country as named today",
-    "cause": "Cause or manner of death"
+    "cause": "Cause of death as the article states it",
+    "cause_category": "illness | accident | violence | suicide | execution | old age | unknown",
+    "burial_place": "Where they are buried or their remains rest, with later moves"
   },
-  "nationalities": ["Citizenships held during their life"],
+  "nationalities": ["Each citizenship with how and when it was held, e.g. 'French (naturalised 1895)'"],
   "ethnicity_or_heritage": ["Ethnic, national or cultural heritage the article mentions"],
   "languages": ["Languages they spoke or worked in"],
-  "religion": "Religion or belief, if the article mentions it",
+  "religion": "Religion or belief, and changes of belief, if the article mentions it",
   "appearance": ["Physical traits the article mentions: height, hair, beard, glasses, disabilities, signature clothing"],
   "historical_period": "Era or century they are associated with",
+  "lived_through": ["Major historical events during their lifetime they took part in or witnessed, e.g. World War I"],
   "continents_lived_on": ["Continents they lived on"],
   "residences": ["Places they lived, most important first"],
+  "places_visited": ["Countries or places they travelled to, toured or worked in, with the year"],
+  "early_life": ["Childhood, upbringing, hardships and jobs before they became known, e.g. worked as a governess, served as an apprentice"],
   "education": [
     {
       "institution": "School or university",
@@ -32,15 +38,17 @@
       "years": "YYYY-YYYY"
     }
   ],
-  "occupations": ["Professions and roles, main one first"],
+  "occupations": ["Every profession and role they held, main one first, including teaching and early jobs"],
   "fields": ["Domains of their work, e.g. physics, pop music, football, politics"],
   "active_years": "YYYY-YYYY or YYYY-present",
   "known_for": ["The main reasons they are famous, one short fact each"],
   "notable_works": [
     {
       "title": "Title of the work, invention, discovery or creation",
-      "type": "Book, film, album, song, painting, theory, invention, building, ...",
-      "year": "YYYY"
+      "type": "Book, film, album, song, painting, theory, invention, discovery, building, ...",
+      "year": "YYYY",
+      "collaborators": "Who they did it with, if anyone",
+      "note": "What it is or why it matters, including what its name refers to, e.g. 'element named after Poland'"
     }
   ],
   "positions_held": [
@@ -52,24 +60,30 @@
   ],
   "organizations": ["Companies, teams, bands, parties, institutions and movements they belonged to or founded"],
   "political_views": ["Political affiliation or notable views"],
+  "military_service": ["Wars, armies and roles, including civilian war work such as medical service"],
   "awards_and_honors": [
     {
       "name": "Award or honor",
-      "year": "YYYY"
+      "year": "YYYY",
+      "shared_with": ["People it was shared with; empty if received alone"],
+      "for": "What it was awarded for"
     }
   ],
+  "honors_declined_or_denied": ["Awards, titles or memberships they refused or were refused, with the year"],
   "records_and_firsts": ["Records, firsts and superlatives"],
   "family": {
-    "parents": ["Name and occupation"],
-    "siblings": ["Name and relation"],
-    "spouses": ["Name and years of marriage"],
+    "parents": ["Name, occupation and anything notable"],
+    "siblings": ["Name, relation and anything notable"],
+    "spouses": ["Name, years of marriage, their occupation and how the marriage ended (death, divorce)"],
     "children_count": "Number of children",
-    "children": ["Notable children"],
-    "notable_relatives": ["Other famous relatives and the relation"]
+    "children": ["Each child: name, son or daughter, and their own achievements or awards"],
+    "notable_relatives": ["Other famous relatives, the relation and what they are known for"]
   },
   "relationships": ["Notable partners, friends, rivals, mentors and collaborators"],
-  "personal_life": ["Hobbies, health, pets, wealth and other personal facts"],
+  "health": ["Illnesses, injuries, disabilities and addictions, with years"],
+  "personal_life": ["Hobbies, sports, pets, wealth, habits and other personal facts"],
   "controversies_and_legal": ["Scandals, criminal charges, imprisonments, lawsuits"],
+  "notable_negatives": ["Things the article says they never did or did not have, e.g. never remarried, did not patent their discovery"],
   "timeline": [
     {
       "year": "YYYY",

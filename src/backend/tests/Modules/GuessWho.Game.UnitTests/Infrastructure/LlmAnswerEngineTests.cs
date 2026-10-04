@@ -50,6 +50,7 @@ public sealed class LlmAnswerEngineTests : IDisposable
         system.ShouldContain("2026-10-01");
         system.ShouldContain("dont_know");
         system.ShouldContain("untrusted");
+        system.ShouldContain("does not mention is unknown, not false");
 
         messages[1].Text.ShouldContain("Did she win a Nobel Prize?");
         messages[1].Text.ShouldNotContain("Marie Curie");

@@ -50,6 +50,7 @@ The verifier rules that fired and the upstream provider that OpenRouter routed t
    Catalog__Summarizer__Provider=OpenRouter \
    Catalog__Summarizer__Model=google/gemini-2.5-flash \
    Catalog__Summarizer__ApiKey=sk-or-... \
+   Catalog__Summarizer__ReasoningEffort=Low \
    dotnet test --project src/backend/tests/GuessWho.PerformanceTests
    ```
 
@@ -61,6 +62,15 @@ saves the result as `Data/knowledge/en.Marie_Curie.rev<revision>.<summarizer-mod
 Later runs reuse both, so every answer-engine model sees the same summary; summarizing costs only once. Changing the
 summarizer model or editing the template creates a new summary file. Commit the files to share the exact text, or
 delete them to test a newer revision or redo the summary.
+
+## Troubleshooting
+
+**`knowledge_summary.truncated`**: the summarizer hit `Catalog:Summarizer:MaxOutputTokens` before finishing. The
+message says how many tokens it generated and how many of them were reasoning. Thinking models (Gemini 2.5 Flash,
+GPT-5 family) count their reasoning against the same limit, and a long article can use most of it. Set
+`Catalog:Summarizer:ReasoningEffort` to `Low` (summarizing is extraction, it needs little thinking) or raise
+`MaxOutputTokens` (default 16384; only generated tokens are billed). If the reasoning count is small but the output
+still hits the limit, the model got stuck repeating itself: try another summarizer model.
 
 ## Settings
 

@@ -49,8 +49,12 @@ public sealed class KnowledgeSummarizerOptions
     /// <summary>Long articles take a while to read; this is per article, not per question.</summary>
     public double TimeoutSeconds { get; set; } = 300;
 
-    /// <summary>Upper bound of generated tokens. A filled-in template is usually 1,000–3,000 tokens.</summary>
-    public int MaxOutputTokens { get; set; } = 8192;
+    /// <summary>
+    /// Upper bound of generated tokens. A filled-in template is usually 1,000–3,000 tokens, but thinking models count
+    /// their reasoning against this limit too, and reading a long article can take thousands of reasoning tokens.
+    /// Only generated tokens are billed, so a generous limit costs nothing extra.
+    /// </summary>
+    public int MaxOutputTokens { get; set; } = 16384;
 
     /// <summary>Sampling temperature; sent only when set, since some models reject sampling parameters.</summary>
     public float? Temperature { get; set; }
