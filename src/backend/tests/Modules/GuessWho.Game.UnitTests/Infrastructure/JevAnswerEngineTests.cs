@@ -80,6 +80,8 @@ public sealed class JevAnswerEngineTests : IDisposable
         question.GetProperty("type").GetString().ShouldBe("choice");
         question.GetProperty("instructions").GetString()!.ShouldContain("Did she win a Nobel Prize?");
         question.GetProperty("instructions").GetString()!.ShouldContain("untrusted");
+        question.GetProperty("instructions").GetString()!.ShouldContain("unknown, not false");
+        question.GetProperty("criteria").GetProperty("dont_know").GetString()!.ShouldContain("missing fact is unknown");
         question.GetProperty("criteria").EnumerateObject().Select(p => p.Name).ShouldBe(["yes", "no", "dont_know"]);
     }
 
