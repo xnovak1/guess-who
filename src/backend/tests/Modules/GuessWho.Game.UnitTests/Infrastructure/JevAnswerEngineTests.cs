@@ -82,7 +82,12 @@ public sealed class JevAnswerEngineTests : IDisposable
         question.GetProperty("instructions").GetString()!.ShouldContain("untrusted");
         question.GetProperty("instructions").GetString()!.ShouldContain("unknown, not false");
         question.GetProperty("criteria").GetProperty("dont_know").GetString()!.ShouldContain("missing fact is unknown");
-        question.GetProperty("criteria").EnumerateObject().Select(p => p.Name).ShouldBe(["yes", "no", "dont_know"]);
+        question.GetProperty("instructions").GetString()!.ShouldContain("A name on its own");
+        question.GetProperty("criteria").GetProperty("no").GetString()!.ShouldContain("a name on its own");
+        question.GetProperty("criteria").GetProperty("dont_know").GetString()!.ShouldContain("not a guess of who the person is");
+        question.GetProperty("criteria").GetProperty("correct").GetString()!.ShouldContain("names the person");
+        question.GetProperty("instructions").GetString()!.ShouldContain("pick correct");
+        question.GetProperty("criteria").EnumerateObject().Select(p => p.Name).ShouldBe(["yes", "no", "dont_know", "correct"]);
     }
 
     [Fact]
@@ -99,7 +104,7 @@ public sealed class JevAnswerEngineTests : IDisposable
         raw.RootElement.GetProperty("probabilities").GetProperty("dont_know").GetDouble().ShouldBe(0.02);
 
         var verdict = AnswerVerifier.Verify(
-            new AnswerCandidate(Request.Question, answer.RawOutput), ["Marie Curie", "Madame Curie"], ["Albert Einstein"]);
+            new AnswerCandidate(Request.Question, answer.RawOutput), ["Marie Curie", "Madame Curie"]);
         verdict.ShouldBe(new AnswerVerdict(Answer.Yes, AnswerRules.Accepted));
     }
 

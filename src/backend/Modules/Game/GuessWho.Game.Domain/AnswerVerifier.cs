@@ -12,15 +12,14 @@ public static class AnswerRules
 {
     public const string Accepted = "accepted";
     public const string EngineFailed = "engine_failed";
-    public const string WrongIdentity = "wrong_identity";
     public const string NameLeak = "name_leak";
     public const string Unparseable = "unparseable";
 }
 
 /// <summary>
 /// Deterministic checks applied to every engine answer before the player sees it. Rules run in order and
-/// the first that decides wins; an answer passing every rule is accepted as parsed. The engine can only
-/// produce Yes, No or Don't know - a correct guess is recognized by <see cref="NameGuessMatcher"/> alone.
+/// the first that decides wins; an answer passing every rule is accepted as parsed. The engine decides every
+/// question, name guesses included: it answers Correct when the player names the person.
 /// </summary>
 public static class AnswerVerifier
 {
@@ -28,24 +27,18 @@ public static class AnswerVerifier
     [
         (AnswerRules.EngineFailed, context => context.Candidate.RawOutput is null ? Answer.DontKnow : null),
 
-        // Guessing someone else from the catalog is always wrong, whatever the engine thinks.
-        (AnswerRules.WrongIdentity, context =>
-            NameGuessMatcher.IsGuessOf(context.Candidate.Question, context.OtherNames) ? Answer.No : null),
-
         // Output must never reveal the person; any of their name words in it discards the answer.
         (AnswerRules.NameLeak, context => context.LeaksName() ? Answer.DontKnow : null),
 
         (AnswerRules.Unparseable, context => context.Parsed is null ? Answer.DontKnow : null),
     ];
 
-    public static AnswerVerdict Verify(
-        AnswerCandidate candidate, IReadOnlyCollection<string> personNames, IReadOnlyCollection<string> catalogNames)
+    public static AnswerVerdict Verify(AnswerCandidate candidate, IReadOnlyCollection<string> personNames)
     {
         ArgumentNullException.ThrowIfNull(candidate);
         ArgumentNullException.ThrowIfNull(personNames);
-        ArgumentNullException.ThrowIfNull(catalogNames);
 
-        var context = new VerificationContext(candidate, personNames, catalogNames);
+        var context = new VerificationContext(candidate, personNames);
         foreach (var (name, decide) in Rules)
         {
             if (decide(context) is { } answer)
@@ -57,7 +50,9 @@ public static class AnswerVerifier
         return new AnswerVerdict(context.Parsed!.Value, AnswerRules.Accepted);
     }
 
-    /// <summary>Accepts a bare <c>yes</c>/<c>no</c>/<c>dont_know</c> or a JSON object with that <c>answer</c>.</summary>
+    /// <summary>
+    /// Accepts a bare <c>yes</c>/<c>no</c>/<c>dont_know</c>/<c>correct</c> or a JSON object with that <c>answer</c>.
+    /// </summary>
     internal static Answer? Parse(string rawOutput)
     {
         var text = rawOutput.Trim();
@@ -86,27 +81,18 @@ public static class AnswerVerifier
             "yes" => Answer.Yes,
             "no" => Answer.No,
             "dont_know" => Answer.DontKnow,
+            "correct" => Answer.Correct,
             _ => null,
         };
     }
 
-    private sealed class VerificationContext(
-        AnswerCandidate candidate, IReadOnlyCollection<string> personNames, IReadOnlyCollection<string> catalogNames)
+    private sealed class VerificationContext(AnswerCandidate candidate, IReadOnlyCollection<string> personNames)
     {
         private readonly Lazy<Answer?> _parsed = new(() => Parse(candidate.RawOutput!));
 
         public AnswerCandidate Candidate { get; } = candidate;
 
         public Answer? Parsed => _parsed.Value;
-
-        public IEnumerable<string> OtherNames
-        {
-            get
-            {
-                var own = personNames.Select(NameText.Normalize).ToHashSet(StringComparer.Ordinal);
-                return catalogNames.Where(name => !own.Contains(NameText.Normalize(name)));
-            }
-        }
 
         public bool LeaksName()
         {

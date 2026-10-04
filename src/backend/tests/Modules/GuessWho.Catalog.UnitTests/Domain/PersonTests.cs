@@ -179,12 +179,4 @@ public class PersonTests
         previous.ShouldBe("images/a.jpg");
         person.Image.ShouldBe(new PersonImage("images/b.png", "image/png"));
     }
-
-    [Fact]
-    public void AllNames_ContainsDisplayNameAndAliases()
-    {
-        var person = NewPerson("Marie Curie", "Maria Skłodowska");
-
-        person.AllNames.ShouldBe(["Marie Curie", "Maria Skłodowska"]);
-    }
 }

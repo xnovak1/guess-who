@@ -45,8 +45,6 @@ public sealed class Person : Entity<Guid>
     /// <summary>Only active people with imported knowledge and its summary can be the daily puzzle.</summary>
     public bool IsPlayable => IsActive && Knowledge is not null && Summary is not null;
 
-    public IReadOnlyList<string> AllNames => [DisplayName, .. Aliases];
-
     public static Result<Person> Create(string displayName, IEnumerable<string> aliases, WikipediaArticle article)
     {
         ArgumentNullException.ThrowIfNull(article);

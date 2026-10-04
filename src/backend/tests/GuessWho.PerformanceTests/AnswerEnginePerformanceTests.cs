@@ -35,7 +35,6 @@ public sealed class AnswerEnginePerformanceTests
         var output = TestContext.Current.TestOutputHelper;
         var set = QuestionSet.Load(QuestionFile);
         var knowledge = await KnowledgeSource.GetAsync(set.Person, summarizer, cancellationToken);
-        var catalogNames = CatalogNames.Load();
 
         var info = new RunInfo(
             DateTimeOffset.Now, options.Provider.ToString(), options.Model, options.Endpoint,
@@ -51,7 +50,7 @@ public sealed class AnswerEnginePerformanceTests
         {
             foreach (var question in set.Questions)
             {
-                var result = await AskAsync(engine, set.Person, knowledge.Text, catalogNames, question, round, cancellationToken);
+                var result = await AskAsync(engine, set.Person, knowledge.Text, question, round, cancellationToken);
                 results.Add(result);
                 output?.WriteLine(
                     $"[{round}] {question.Id} {result.Outcome,-10} {result.Answer,-9} {result.LatencyMs,7:F0} ms  {question.Question}");
@@ -76,20 +75,11 @@ public sealed class AnswerEnginePerformanceTests
         EngineUnderTest engine,
         QuestionSetPerson person,
         string knowledge,
-        IReadOnlyCollection<string> catalogNames,
         EvaluationQuestion question,
         int round,
         CancellationToken cancellationToken)
     {
         string[] accepted = [.. question.Accepted ?? []];
-
-        // The game answers a guess of the person itself, without the engine (see GameService).
-        if (NameGuessMatcher.IsGuessOf(question.Question, person.Names))
-        {
-            return new QuestionResult(
-                round, question.Id, question.Category, question.Question, question.Expected, accepted, "correct",
-                "name_guess", Outcomes.Skipped, false, 0, null, null, new CallUsage(null, null, null, null, null, null, null, null));
-        }
 
         engine.Reset();
         var stopwatch = Stopwatch.StartNew();
@@ -97,7 +87,7 @@ public sealed class AnswerEnginePerformanceTests
             new AnswerRequest(question.Question, person.DisplayName, knowledge), cancellationToken);
         stopwatch.Stop();
 
-        var verdict = AnswerVerifier.Verify(new AnswerCandidate(question.Question, answer.RawOutput), person.Names, catalogNames);
+        var verdict = AnswerVerifier.Verify(new AnswerCandidate(question.Question, answer.RawOutput), person.Names);
         var given = Label(verdict.Answer);
         var outcome = given == question.Expected ? Outcomes.Correct
             : question.Accepts(given) ? Outcomes.Acceptable
@@ -105,7 +95,7 @@ public sealed class AnswerEnginePerformanceTests
 
         return new QuestionResult(
             round, question.Id, question.Category, question.Question, question.Expected, accepted, given, verdict.Rule,
-            outcome, Harmful: outcome == Outcomes.Wrong && verdict.Answer is Answer.Yes or Answer.No,
+            outcome, Harmful: outcome == Outcomes.Wrong && verdict.Answer is Answer.Yes or Answer.No or Answer.Correct,
             stopwatch.Elapsed.TotalMilliseconds, answer.RawOutput, answer.FailureReason, engine.LastUsage());
     }
 

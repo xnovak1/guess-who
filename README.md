@@ -116,10 +116,8 @@ Deployments run one at a time in merge order. A failed test or deployment shows 
 
 - Players ask yes/no questions at `POST /api/game/today/questions`. The current state is at `GET /api/game/today`; the photo at `GET /api/game/today/image` is served only after the player has guessed the person.
 - Anonymous players are identified by a random HttpOnly cookie (`gw_pid`); signed-in users play as themselves.
-- A correct guess is decided deterministically by the name matcher, never by the LLM. The matcher accepts the full name, an alias or the surname, in phrases like "Is it …?". It ignores case, diacritics and suffixes like "Jr.", and tolerates one typo in longer names.
-- Every other question goes to the answer engine, grounded in the person's knowledge summary (a compact JSON fact sheet made from the Wikipedia article, see [Knowledge summaries](#knowledge-summaries)). The answer then passes deterministic checks:
-  - output that is not exactly yes/no/dont_know becomes *I don't know*;
-  - guessing another person from the catalog is always *No*;
+- Every question goes to the answer engine, name guesses included, grounded in the person's knowledge summary (a compact JSON fact sheet made from the Wikipedia article, see [Knowledge summaries](#knowledge-summaries)). The engine answers *Correct* when the player names the person (full name, alias or surname alone, as a bare name or in phrases like "Is it …?", tolerating case, diacritics and small typos) and *No* when they name someone else. The answer then passes deterministic checks:
+  - output that is not exactly yes/no/dont_know/correct becomes *I don't know*;
   - output that mentions the person's name is discarded (*I don't know*);
   - engine errors and timeouts become *I don't know*.
 - Limits: 100 questions per day, 200 characters per question, and `RateLimiting:QuestionsPerMinute` (30) questions per minute per client IP.

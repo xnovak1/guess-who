@@ -139,22 +139,6 @@ public sealed class GameApiTests(ApiFactory factory) : IAsyncLifetime
         (await ProblemCodeAsync(response)).ShouldBe("game.not_solved");
     }
 
-    [Fact]
-    public async Task GuessingAnotherCatalogPerson_IsNo_EvenIfTheEngineSaysYes()
-    {
-        using var admin = factory.CreateClient(Roles.Admin);
-        var otherName = $"Other Person {Guid.NewGuid():N}"[..24];
-        (await admin.PostAsJsonAsync(
-            "/api/catalog/admin/persons",
-            new PersonInput(otherName, [], "en", $"Other_{Guid.NewGuid():N}"),
-            Json,
-            Ct)).EnsureSuccessStatusCode();
-        using var player = factory.CreateClient();
-        factory.AnswerEngine.RawOutput = "yes";
-
-        (await AskOkAsync(player, $"Is it {otherName}?")).Question.Answer.ShouldBe("No");
-    }
-
     [Theory]
     [InlineData("Yes, the person won a Nobel Prize.")]
     [InlineData(null)]
