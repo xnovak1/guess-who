@@ -1,6 +1,10 @@
 @if (revealed()) {
   <img class="photo" [src]="imageUrl()" [alt]="name() ?? 'Revealed person'" />
 } @else {
+  <svg class="silhouette" viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="40" r="19" />
+    <path d="M14 100c2-22 17-34 36-34s34 12 36 34z" />
+  </svg>
   <span class="mystery" aria-hidden="true">?</span>
   <span class="visually-hidden">Hidden famous person</span>
 }

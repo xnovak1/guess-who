@@ -16,10 +16,27 @@
 }
 
 .intro {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
+}
+
+/* A soft accent glow behind the avatar gives the flat canvas some depth. */
+.intro::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--avatar-size) / 2);
+  left: 50%;
+  width: calc(var(--avatar-size) * 2.4);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, oklch(0.86 0.15 95 / 0.09), transparent);
+  pointer-events: none;
 }
 
 .caption {
@@ -40,7 +57,8 @@
 
 .title {
   margin: 0;
-  font-size: 22px;
+  font-size: 26px;
+  line-height: 1.15;
   font-weight: 600;
   letter-spacing: -0.02em;
   text-align: center;
@@ -165,15 +183,46 @@
   color: var(--color-text);
 }
 
-.hint {
-  margin: -12px 0 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-meta);
-  color: var(--color-text-faint);
+.ask-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ended {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card-lg);
+  background: var(--color-surface-raised);
+}
+
+.ended-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.ended app-next-puzzle {
+  margin-top: 6px;
+}
+
+.countdown {
+  padding-top: 4px;
 }
 
 @media (min-width: 768px) {
   .game {
     padding-top: 48px;
+  }
+
+  .title,
+  .name {
+    font-size: 32px;
+    letter-spacing: -0.03em;
   }
 }

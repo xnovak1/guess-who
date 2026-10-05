@@ -50,6 +50,13 @@ const initialState: GameStoreState = {
   summary: null,
 };
 
+/** A short vibration on phones when an answer arrives; a longer pattern for the correct guess. */
+function buzz(correct: boolean): void {
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    navigator.vibrate(correct ? [40, 60, 40, 60, 80] : 15);
+  }
+}
+
 /** Today's game: loads the player's session, asks questions and tracks the reveal. */
 export const GameStore = signalStore(
   withState(initialState),
@@ -124,6 +131,7 @@ export const GameStore = signalStore(
             patchState(store, { pendingQuestion: text, askError: null });
             return api.ask(text).pipe(
               tap(({ question, state }) => {
+                buzz(question.answer === 'Correct');
                 patchState(store, {
                   game: state,
                   draft: '',

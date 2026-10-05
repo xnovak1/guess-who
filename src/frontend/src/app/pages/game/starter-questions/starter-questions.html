@@ -1,0 +1,10 @@
+<p class="label" id="starters-label">Not sure where to start?</p>
+<ul class="chips" aria-labelledby="starters-label">
+  @for (question of questions; track question) {
+    <li>
+      <button class="chip" type="button" [disabled]="disabled()" (click)="picked.emit(question)">
+        {{ question }}
+      </button>
+    </li>
+  }
+</ul>

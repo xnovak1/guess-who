@@ -19,6 +19,10 @@
   text-decoration: none;
 }
 
+.mark {
+  color: var(--color-accent);
+}
+
 .account {
   position: relative;
 }

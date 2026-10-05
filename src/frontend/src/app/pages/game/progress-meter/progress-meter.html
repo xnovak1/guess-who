@@ -1,0 +1,14 @@
+<div class="labels">
+  <span class="used">Question {{ used() + 1 }} of {{ limit() }}</span>
+  <span class="left">{{ left() }} left</span>
+</div>
+<div
+  class="track"
+  role="progressbar"
+  aria-label="Questions used today"
+  [attr.aria-valuenow]="used()"
+  aria-valuemin="0"
+  [attr.aria-valuemax]="limit()"
+>
+  <span class="fill" [style.width.%]="percent()"></span>
+</div>
