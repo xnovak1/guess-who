@@ -14,7 +14,7 @@ namespace GuessWho.Identity.Infrastructure.Endpoints;
 
 /// <summary>
 /// Username + password accounts with a cookie session. Signing in (or up) moves the games the visitor
-/// played anonymously to their account.
+/// played anonymously to their account, except for administrators (see <see cref="CompleteSignInAsync"/>).
 /// </summary>
 internal static class AuthEndpoints
 {
@@ -157,7 +157,9 @@ internal static class AuthEndpoints
         await signIn.SignInAsync(user, isPersistent: true);
         http.User = await signIn.CreateUserPrincipalAsync(user);
 
-        if (http.GetAnonymousPlayerId() is { } anonymousPlayerId)
+        // Administrators often play anonymously to try out a puzzle. Those games stay anonymous (and the
+        // cookie stays, so signing out returns to them) instead of counting as the administrator's own.
+        if (!http.User.IsInRole(Roles.Admin) && http.GetAnonymousPlayerId() is { } anonymousPlayerId)
         {
             await game.MergePlayerAsync(anonymousPlayerId, user.Id, cancellationToken);
             http.ForgetAnonymousPlayer();

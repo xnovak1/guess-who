@@ -241,6 +241,27 @@ public sealed class AuthApiTests(ApiFactory factory) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AdministratorSigningIn_LeavesTheAnonymousGameAlone()
+    {
+        using var client = factory.CreateClient();
+        var question = $"Anonymous test {Guid.NewGuid():N}?";
+        (await PostAsync(client, "/api/game/today/questions", new { text = question }))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var login = await PostAsync(client, Login, new { username = ApiFactory.AdminUsername, password = ApiFactory.AdminPassword });
+
+        login.StatusCode.ShouldBe(HttpStatusCode.OK);
+        login.Headers.TryGetValues("Set-Cookie", out var cookies);
+        (cookies ?? []).ShouldNotContain(c => c.StartsWith(PlayerIdentity.CookieName + "=", StringComparison.Ordinal));
+        var adminGame = (await client.GetFromJsonAsync<GameDto>("/api/game/today", Json, Ct))!;
+        adminGame.Questions.Select(q => q.Text).ShouldNotContain(question);
+
+        (await PostAsync(client, Logout, new { })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var anonymousGame = (await client.GetFromJsonAsync<GameDto>("/api/game/today", Json, Ct))!;
+        anonymousGame.Questions.Select(q => q.Text).ShouldBe([question]);
+    }
+
+    [Fact]
     public async Task ConfiguredAdministrator_CanSignIn_AndUseAdminEndpoints()
     {
         using var admin = factory.CreateClient();
