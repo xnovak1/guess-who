@@ -1,6 +1,0 @@
-@if (revealed()) {
-  <img class="photo" [src]="imageUrl()" [alt]="name() ?? 'Revealed person'" />
-} @else {
-  <span class="mystery" aria-hidden="true">?</span>
-  <span class="visually-hidden">Hidden famous person</span>
-}

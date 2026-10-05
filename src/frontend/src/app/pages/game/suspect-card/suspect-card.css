@@ -1,0 +1,296 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.portrait {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 16px;
+  background: linear-gradient(160deg, var(--color-accent), oklch(0.4 0.18 300));
+  transition: box-shadow 300ms;
+}
+
+:host(.thinking) .portrait {
+  animation: think 1.3s ease-in-out infinite;
+}
+
+@keyframes think {
+  50% {
+    box-shadow: 0 0 0 6px var(--color-accent-tint);
+  }
+}
+
+.silhouette {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: rgb(255 255 255 / 0.16);
+}
+
+.mystery {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--color-gold);
+  rotate: -6deg;
+  text-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
+}
+
+.photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: unblur 1.1s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes unblur {
+  from {
+    filter: blur(14px) grayscale(1);
+    transform: scale(1.2);
+  }
+}
+
+:host(.solved) .portrait {
+  box-shadow: 0 0 0 4px var(--color-gold);
+}
+
+.identity {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.name {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.rules-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font-size: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.meter-labels {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-faint);
+}
+
+.left.low {
+  color: var(--color-no);
+}
+
+.track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-active);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transition: width 400ms ease-out;
+}
+
+.fill.low {
+  background: var(--color-no);
+}
+
+/* Clue board */
+.clues {
+  border-top: 1px dashed var(--color-border);
+  padding-top: 12px;
+}
+
+.clues-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style-position: outside;
+}
+
+.clue-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-tint);
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.clue-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.group-title {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.group-title.yes {
+  color: var(--color-yes);
+}
+
+.group-title.no {
+  color: var(--color-no);
+}
+
+.clue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clue {
+  position: relative;
+  padding: 7px 10px 7px 30px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.clue::before {
+  position: absolute;
+  left: 10px;
+  top: 7px;
+  font-weight: 700;
+}
+
+.clue.yes {
+  background: var(--color-yes-tint);
+}
+
+.clue.yes::before {
+  content: '✓';
+  color: var(--color-yes);
+}
+
+.clue.no {
+  background: var(--color-no-tint);
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--color-no);
+}
+
+.clue.no::before {
+  content: '✕';
+  color: var(--color-no);
+}
+
+@media (min-width: 960px) {
+  :host {
+    padding: 22px;
+    gap: 20px;
+  }
+
+  .top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+  }
+
+  .portrait {
+    width: 100%;
+    aspect-ratio: 5 / 4;
+    border-radius: 20px;
+  }
+
+  .mystery {
+    font-size: 120px;
+  }
+
+  .name {
+    font-size: 30px;
+  }
+
+  .sub {
+    font-size: var(--text-label);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portrait,
+  .photo {
+    animation: none !important;
+  }
+
+  .fill {
+    transition: none;
+  }
+}

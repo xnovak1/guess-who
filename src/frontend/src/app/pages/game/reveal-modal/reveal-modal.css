@@ -15,8 +15,10 @@ app-modal {
   height: 210px;
   object-fit: cover;
   border-radius: var(--radius-card-lg);
-  border: 1px solid var(--color-border);
+  border: 3px solid var(--color-gold);
   background: var(--color-surface);
+  rotate: -2deg;
+  box-shadow: var(--shadow-card);
 }
 
 .details {
@@ -36,7 +38,10 @@ app-modal {
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.14em;
-  color: var(--color-accent);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-gold);
+  color: var(--color-on-gold);
 }
 
 .close {
@@ -58,8 +63,8 @@ app-modal {
 
 .name {
   margin: 0;
-  font-size: 28px;
-  font-weight: 600;
+  font-size: 32px;
+  font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.1;
   text-align: center;
@@ -89,8 +94,9 @@ app-modal {
 
 .value {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
 }
 
 .label {
@@ -108,11 +114,12 @@ app-modal {
   flex: 1;
   height: var(--control-height);
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   background: var(--color-accent);
   color: var(--color-on-accent);
-  font-size: var(--text-body);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -123,8 +130,8 @@ app-modal {
   justify-content: center;
   text-decoration: none;
   height: var(--control-height);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-pill);
   background: none;
   color: var(--color-text);
   font-size: var(--text-body);
@@ -174,8 +181,8 @@ app-modal {
   }
 
   .name {
-    font-size: 36px;
-    letter-spacing: -0.03em;
+    font-size: 42px;
+    letter-spacing: -0.04em;
     line-height: 1;
     text-align: left;
   }

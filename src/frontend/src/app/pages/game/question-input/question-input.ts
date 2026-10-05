@@ -20,7 +20,7 @@ export class QuestionInput {
   readonly disabled = input(false);
   readonly pending = input(false);
   readonly error = input<string | null>(null);
-  readonly placeholder = input('Is this person alive?');
+  readonly placeholder = input('Ask a yes/no question…');
 
   readonly valueChange = output<string>();
   readonly submitted = output<void>();

@@ -1,0 +1,79 @@
+<div class="top">
+  <div class="portrait">
+    @if (solution(); as person) {
+      <img class="photo" [src]="person.imageUrl" [alt]="person.name" />
+    } @else {
+      <svg class="silhouette" viewBox="0 0 100 120" aria-hidden="true">
+        <circle cx="50" cy="46" r="21" />
+        <path d="M8 120c2-27 19-42 42-42s40 15 42 42z" />
+      </svg>
+      <span class="mystery" aria-hidden="true">?</span>
+      <span class="visually-hidden">Hidden famous person</span>
+    }
+  </div>
+
+  <div class="identity">
+    <span class="eyebrow">{{ dateLabel() }}</span>
+    @if (solution(); as person) {
+      <h1 class="name">{{ person.name }}</h1>
+      <p class="sub">Solved in {{ used() }} {{ used() === 1 ? 'question' : 'questions' }}</p>
+    } @else {
+      <h1 class="name">Today's mystery person</h1>
+      <p class="sub">
+        Ask yes/no questions, then name them.
+        <button class="rules-link" type="button" (click)="rulesRequested.emit()">
+          How to play
+        </button>
+      </p>
+    }
+
+    @if (!solution()) {
+      <div class="meter">
+        <div class="meter-labels">
+          <span>{{ used() }} / {{ questionLimit() }} asked</span>
+          <span class="left" [class.low]="left() <= 5">{{ left() }} left</span>
+        </div>
+        <div
+          class="track"
+          role="progressbar"
+          aria-label="Questions used today"
+          [attr.aria-valuenow]="used()"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="questionLimit()"
+        >
+          <span class="fill" [class.low]="left() <= 5" [style.width.%]="percent()"></span>
+        </div>
+      </div>
+    }
+  </div>
+</div>
+
+@if (clueCount() > 0 && !solution()) {
+  <details class="clues" [open]="cluesOpen">
+    <summary class="clues-title">
+      What you know <span class="clue-count">{{ clueCount() }}</span>
+    </summary>
+    <div class="clue-columns">
+      @if (confirmed().length) {
+        <div class="clue-group">
+          <h2 class="group-title yes">Confirmed</h2>
+          <ul class="clue-list">
+            @for (q of confirmed(); track q.number) {
+              <li class="clue yes">{{ q.text }}</li>
+            }
+          </ul>
+        </div>
+      }
+      @if (ruledOut().length) {
+        <div class="clue-group">
+          <h2 class="group-title no">Ruled out</h2>
+          <ul class="clue-list">
+            @for (q of ruledOut(); track q.number) {
+              <li class="clue no">{{ q.text }}</li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+  </details>
+}

@@ -40,13 +40,13 @@ describe('GamePage', () => {
   }
 
   function rows(element: HTMLElement) {
-    return [...element.querySelectorAll('app-question-history li')].map((li) => [
-      li.querySelector('.text')?.textContent?.trim(),
-      li.querySelector('app-answer-badge')?.textContent?.trim(),
+    return [...element.querySelectorAll('app-conversation .exchange')].map((exchange) => [
+      exchange.querySelector('.you .text')?.textContent?.trim(),
+      exchange.querySelector('.host .bubble')?.textContent?.trim().replace(/\s+/g, ' '),
     ]);
   }
 
-  it('shows the hidden person, the question input and the history, newest first', async () => {
+  it('shows the hidden person, the question input and the conversation, oldest first', async () => {
     const { element } = await render(
       gameState([
         ['Is this person alive?', 'Yes'],
@@ -56,45 +56,62 @@ describe('GamePage', () => {
       ]),
     );
 
-    expect(element.querySelector('app-avatar .mystery')).not.toBeNull();
-    expect(element.querySelector('h1')?.textContent).toContain("Who is today's famous person?");
-    expect(element.querySelector('.rules')).toBeNull();
+    expect(element.querySelector('app-suspect-card .mystery')).not.toBeNull();
+    expect(element.querySelector('h1')?.textContent).toContain("Today's mystery person");
     expect(element.querySelector('app-question-input input')).not.toBeNull();
-    expect(element.querySelector('app-question-history .count')?.textContent?.trim()).toBe(
-      '4 questions',
-    );
+    expect(element.querySelector('app-conversation .starters')).toBeNull();
     expect(rows(element)).toEqual([
-      ['Is it Einstein?', 'No'],
-      ['Are they an actor?', 'Yes'],
-      ['Born before 1970?', "Don't know"],
-      ['Is this person alive?', 'Yes'],
+      ['Is this person alive?', 'Yes.'],
+      ['Born before 1970?', "I don't know."],
+      ['Are they an actor?', 'Yes.'],
+      ['Is it Einstein?', 'No.'],
     ]);
   });
 
-  it('explains the rules instead of an empty history before the first question', async () => {
-    const { fixture, element } = await render();
-
-    expect(element.querySelector('.rules app-how-to-play')?.textContent).toContain(
-      'Up to 100 questions.',
+  it('sorts the answers into what is confirmed and what is ruled out', async () => {
+    const { element } = await render(
+      gameState([
+        ['Is this person alive?', 'Yes'],
+        ['Born before 1970?', 'DontKnow'],
+        ['Is it Einstein?', 'No'],
+      ]),
     );
-    expect(element.querySelector('app-question-history')).toBeNull();
-    expect(element.querySelector('.inline-link')).toBeNull();
 
-    type(element, 'Is she a scientist?');
-    submit(element);
-    await fixture.whenStable();
-
-    expect(element.querySelector('.rules')).toBeNull();
-    expect(rows(element)).toEqual([['Is she a scientist?', 'Waiting for the answer']]);
-    http.expectOne('/api/game/today/questions');
+    const clues = (kind: string) =>
+      [...element.querySelectorAll(`app-suspect-card .clue.${kind}`)].map((li) =>
+        li.textContent?.trim(),
+      );
+    expect(clues('yes')).toEqual(['Is this person alive?']);
+    expect(clues('no')).toEqual(['Is it Einstein?']);
+    expect(element.querySelector('app-suspect-card .meter-labels')?.textContent).toContain(
+      '3 / 100 asked',
+    );
   });
 
-  it('reopens the rules from the "How to play" link once the game is under way', async () => {
+  it('greets first-time players and asks a starter question with one tap', async () => {
+    const { fixture, element } = await render();
+
+    expect(element.querySelector('app-conversation .intro')?.textContent).toContain(
+      "I'm today's mystery person",
+    );
+    const chip = element.querySelector<HTMLButtonElement>('app-conversation .chip')!;
+    chip.click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-conversation .starters')).toBeNull();
+    expect(rows(element)).toEqual([[chip.textContent?.trim(), 'Waiting for the answer']]);
+    expect(element.querySelector('app-suspect-card')?.classList).toContain('thinking');
+    expect(http.expectOne('/api/game/today/questions').request.body).toEqual({
+      text: chip.textContent?.trim(),
+    });
+  });
+
+  it('opens the rules from the "How to play" link', async () => {
     const { fixture, element } = await render(gameState([['Is she alive?', 'No']]));
     const dialog = element.querySelector('dialog')!;
     expect(dialog.hasAttribute('open')).toBe(false);
 
-    element.querySelector<HTMLButtonElement>('.inline-link')!.click();
+    element.querySelector<HTMLButtonElement>('.rules-link')!.click();
     await fixture.whenStable();
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(dialog.textContent).toContain('Guess by asking for a name.');
@@ -118,7 +135,7 @@ describe('GamePage', () => {
     http.expectOne('/api/game/today/questions').flush({ question: state.questions[0], state });
     await fixture.whenStable();
 
-    expect(rows(element)).toEqual([['Is she a scientist?', 'Yes']]);
+    expect(rows(element)).toEqual([['Is she a scientist?', 'Yes.']]);
     expect(element.querySelector<HTMLInputElement>('app-question-input input')!.value).toBe('');
   });
 
@@ -160,17 +177,23 @@ describe('GamePage', () => {
     expect(dialog.querySelector('.stat')?.textContent).toContain('2');
 
     expect(element.querySelector('app-question-input')).toBeNull();
-    expect(element.querySelector('app-avatar img')?.getAttribute('alt')).toBe('Marie Curie');
-    expect(element.querySelector('.solved .caption')?.textContent?.trim()).toBe(
+    expect(element.querySelector('app-suspect-card img')?.getAttribute('alt')).toBe('Marie Curie');
+    expect(element.querySelector('app-suspect-card .sub')?.textContent?.trim()).toBe(
       'Solved in 2 questions',
     );
-    expect(rows(element)[0]).toEqual(['Is it Marie Curie?', 'Correct']);
+    expect(element.querySelector('app-conversation .win .reply')?.textContent?.trim()).toBe(
+      'Correct!',
+    );
+    expect(element.querySelector('app-conversation .win-name')?.textContent?.trim()).toBe(
+      "It's Marie Curie.",
+    );
+    expect(element.querySelector('.done [role="timer"]')).not.toBeNull();
 
     dialog.querySelector<HTMLButtonElement>('.close')!.click();
     await fixture.whenStable();
     expect(dialog.open).toBe(false);
 
-    element.querySelector<HTMLButtonElement>('.text-link')!.click();
+    element.querySelector<HTMLButtonElement>('.done .primary')!.click();
     await fixture.whenStable();
     expect(dialog.open).toBe(true);
   });
@@ -181,18 +204,20 @@ describe('GamePage', () => {
     expect((element.querySelector('app-reveal-modal dialog') as HTMLDialogElement).open).toBe(
       false,
     );
-    expect(element.querySelector('.secondary')?.textContent?.trim()).toBe('Sign up to track stats');
+    expect(element.querySelector('.done .secondary')?.textContent?.trim()).toBe(
+      'Sign up to track stats',
+    );
   });
 
   it('invites anonymous winners to sign up, from the page and from the reveal', async () => {
     const { fixture, element } = await render(gameState([['Marie Curie', 'Correct']]));
     const auth = TestBed.inject(AuthStore);
 
-    element.querySelector<HTMLButtonElement>('.secondary')!.click();
+    element.querySelector<HTMLButtonElement>('.done .secondary')!.click();
     expect(auth.dialog()).toBe('signup');
 
     auth.closeDialog();
-    element.querySelector<HTMLButtonElement>('.text-link')!.click();
+    element.querySelector<HTMLButtonElement>('.done .primary')!.click();
     await fixture.whenStable();
     const dialog = element.querySelector('app-reveal-modal dialog') as HTMLDialogElement;
     dialog.querySelector<HTMLButtonElement>('.ghost')!.click();
@@ -220,7 +245,7 @@ describe('GamePage', () => {
     expect(statsLink?.textContent?.trim()).toBe('See your stats');
     expect(statsLink?.getAttribute('href')).toBe('/account/stats');
 
-    element.querySelector<HTMLButtonElement>('.text-link')!.click();
+    element.querySelector<HTMLButtonElement>('.done .primary')!.click();
     await fixture.whenStable();
     const stats = [...element.querySelectorAll('app-reveal-modal .stat')].map((s) => [
       s.querySelector('.value')?.textContent?.trim(),
@@ -231,6 +256,14 @@ describe('GamePage', () => {
       ['5', 'day streak'],
       ['Top 22%', 'today'],
     ]);
+  });
+
+  it('ends the day with a countdown once the questions run out', async () => {
+    const { element } = await render(gameState([['Is she alive?', 'No']], { questionsLeft: 0 }));
+
+    expect(element.querySelector('app-question-input')).toBeNull();
+    expect(element.querySelector('.ended-title')?.textContent?.trim()).toBe('Out of questions');
+    expect(element.querySelector('.ended [role="timer"]')?.textContent).toMatch(/^\d\d:\d\d:\d\d$/);
   });
 
   it('explains when there is no puzzle today', async () => {

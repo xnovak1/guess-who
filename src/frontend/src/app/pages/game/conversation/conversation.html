@@ -1,0 +1,73 @@
+<ol class="thread" aria-label="Conversation" aria-live="polite">
+  <li class="message host intro">
+    <span class="face" aria-hidden="true">?</span>
+    <div class="bubble">
+      <p>
+        Hi! I'm today's mystery person. Ask me anything with a yes or no answer, and when you think
+        you know, ask “Is it …?”.
+      </p>
+      <p class="fine">
+        I answer <b class="yes">Yes</b>, <b class="no">No</b> or <b>I don't know</b>.
+      </p>
+    </div>
+  </li>
+
+  @if (offerStarters()) {
+    <li class="starters">
+      <span class="starters-label" id="starters-label">Try one of these</span>
+      <ul class="chips" aria-labelledby="starters-label">
+        @for (question of starters; track question) {
+          <li>
+            <button class="chip" type="button" (click)="starterPicked.emit(question)">
+              {{ question }}
+            </button>
+          </li>
+        }
+      </ul>
+    </li>
+  }
+
+  @for (q of exchanges(); track q.number) {
+    <li class="exchange" [attr.data-answer]="q.answer">
+      <div class="message you">
+        <span class="number" aria-hidden="true">#{{ q.number }}</span>
+        <p class="bubble text">{{ q.text }}</p>
+      </div>
+      @if (q.answer === 'Correct' && solution(); as person) {
+        <div class="message host win">
+          <span class="face" aria-hidden="true">?</span>
+          <div class="bubble">
+            <img class="win-photo" [src]="person.imageUrl" alt="" />
+            <div>
+              <p class="reply correct">Correct!</p>
+              <p class="win-name">It's {{ person.name }}.</p>
+            </div>
+          </div>
+        </div>
+      } @else {
+        <div class="message host">
+          <span class="face" aria-hidden="true">?</span>
+          <p class="bubble reply">
+            {{ replies[q.answer] }}
+          </p>
+        </div>
+      }
+    </li>
+  }
+
+  @if (pendingQuestion(); as pending) {
+    <li class="exchange pending">
+      <div class="message you">
+        <span class="number" aria-hidden="true">#{{ questions().length + 1 }}</span>
+        <p class="bubble text">{{ pending }}</p>
+      </div>
+      <div class="message host">
+        <span class="face" aria-hidden="true">?</span>
+        <p class="bubble typing">
+          <span class="dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="visually-hidden">Waiting for the answer</span>
+        </p>
+      </div>
+    </li>
+  }
+</ol>

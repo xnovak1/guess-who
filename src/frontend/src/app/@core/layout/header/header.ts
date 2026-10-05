@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthStore } from '@core/auth/auth.store';
+import { ThemeStore } from '@core/theme/theme.store';
 
 @Component({
   selector: 'app-header',
@@ -15,6 +16,7 @@ import { AuthStore } from '@core/auth/auth.store';
 })
 export class Header {
   protected readonly auth = inject(AuthStore);
+  protected readonly themes = inject(ThemeStore);
   protected readonly menuOpen = signal(false);
 
   protected toggleMenu(event: Event): void {

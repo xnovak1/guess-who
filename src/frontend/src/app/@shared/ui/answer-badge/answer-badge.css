@@ -28,8 +28,8 @@
 }
 
 :host(.correct) {
-  color: var(--color-on-accent);
-  background: var(--color-accent);
+  color: var(--color-on-gold);
+  background: var(--color-gold);
   font-weight: 600;
 }
 

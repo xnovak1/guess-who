@@ -6,18 +6,27 @@
 
 .form {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
+  padding: 6px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  transition: border-color 150ms;
+}
+
+.form:focus-within {
+  border-color: var(--color-border-focus);
 }
 
 .field {
   flex: 1;
   min-width: 0;
-  height: var(--control-height);
+  height: 44px;
   padding: 0 14px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
+  border: 0;
+  background: none;
   color: var(--color-text);
   font-size: var(--text-body);
 }
@@ -36,10 +45,9 @@
 .field:focus,
 .field:focus-visible {
   outline: none;
-  border-color: var(--color-border-focus);
 }
 
-.field[aria-invalid='true'] {
+.form:has(.field[aria-invalid='true']) {
   border-color: var(--color-no);
 }
 
@@ -48,15 +56,34 @@
 }
 
 .ask {
-  height: var(--control-height);
-  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 16px 0 20px;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   background: var(--color-accent);
   color: var(--color-on-accent);
-  font-size: var(--text-body);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
   cursor: pointer;
+  transition: transform 150ms;
+}
+
+.ask svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ask:hover:not(:disabled) {
+  transform: translateX(1px);
 }
 
 .ask:disabled {
@@ -66,6 +93,7 @@
 
 .error {
   margin: 0;
+  padding: 0 16px;
   color: var(--color-no);
   font-size: 13px;
 }

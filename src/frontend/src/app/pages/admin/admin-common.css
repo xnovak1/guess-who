@@ -69,8 +69,8 @@
 }
 
 .badge.planned {
-  background: oklch(0.75 0.12 250 / 0.14);
-  color: oklch(0.8 0.1 250);
+  background: light-dark(oklch(0.55 0.14 250 / 0.12), oklch(0.75 0.12 250 / 0.14));
+  color: light-dark(oklch(0.48 0.14 250), oklch(0.8 0.1 250));
 }
 
 .badge.yes {

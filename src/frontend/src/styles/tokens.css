@@ -1,93 +1,110 @@
 /*
- * Design tokens from guess-who-design.md.
- * The UI is dark-only by design, so there is no light variant.
+ * Design tokens from guess-who-design.md ("The interrogation").
+ * Every color has a light and a dark value; `color-scheme` on <html> picks one. It follows the
+ * system unless the player chose a theme (data-theme="light" | "dark", see ThemeStore).
  */
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
 
   /* Surfaces */
-  --color-bg-canvas: #0a0a0b;
-  --color-bg-app: #111214;
-  --color-surface: #18191c;
-  --color-surface-raised: #16171a;
-  --color-surface-active: #1f2024;
-  --color-surface-active-strong: #26282c;
+  --color-bg-canvas: light-dark(#efe8dc, #110f16);
+  --color-bg-app: light-dark(#f6f1e8, #15131b);
+  --color-surface: light-dark(#fffdf8, #1f1c27);
+  --color-surface-raised: light-dark(#ffffff, #1b1922);
+  --color-surface-active: light-dark(#efe7d9, #2a2634);
+  --color-surface-active-strong: light-dark(#e5dac7, #343041);
 
   /* Borders */
-  --color-border: #2a2c31;
-  --color-border-subtle: #1c1d21;
-  --color-border-subtle-strong: #232428;
-  --color-border-focus: #55585f;
-  --color-bar-neutral: #3a3c42;
+  --color-border: light-dark(#e1d6c3, #34303f);
+  --color-border-subtle: light-dark(#ebe3d5, #25222e);
+  --color-border-subtle-strong: light-dark(#e3d9c8, #2c2836);
+  --color-border-focus: light-dark(#5b4fd6, #9d93ff);
+  --color-bar-neutral: light-dark(#d5c9b4, #433d52);
 
   /* Text */
-  --color-text: #ededee;
-  --color-text-muted: #9a9ca3;
-  --color-text-faint: #7d8089;
+  --color-text: light-dark(#1f1a14, #f4f1f8);
+  --color-text-muted: light-dark(#6a6054, #aaa3b8);
+  --color-text-faint: light-dark(#857a6c, #8c859b);
 
-  /* Accent */
-  --color-accent: oklch(0.86 0.15 95);
-  --color-accent-tint: oklch(0.86 0.15 95 / 0.1);
-  --color-accent-border: oklch(0.86 0.15 95 / 0.35);
-  --color-on-accent: #111214;
-  --color-inverted-bg: #ededee;
-  --color-inverted-text: #111214;
+  /* Accent: an electric violet that reads as "game", not "tool". */
+  --color-accent: light-dark(oklch(0.52 0.21 280), oklch(0.74 0.16 282));
+  --color-accent-tint: light-dark(oklch(0.52 0.21 280 / 0.1), oklch(0.74 0.16 282 / 0.14));
+  --color-accent-border: light-dark(oklch(0.52 0.21 280 / 0.35), oklch(0.74 0.16 282 / 0.4));
+  --color-on-accent: light-dark(#ffffff, #120f1a);
+  --color-inverted-bg: light-dark(#1f1a14, #f4f1f8);
+  --color-inverted-text: light-dark(#fffdf8, #15131b);
+
+  /* Highlight: warm gold for the win (Correct, the "?" in the wordmark). */
+  --color-gold: light-dark(oklch(0.8 0.16 80), oklch(0.85 0.15 88));
+  --color-on-gold: #1f1a14;
 
   /* Answers */
-  --color-yes: oklch(0.82 0.15 155);
-  --color-yes-tint: oklch(0.82 0.15 155 / 0.12);
-  --color-no: oklch(0.74 0.16 25);
-  --color-no-tint: oklch(0.74 0.16 25 / 0.12);
-  --color-idk: #9a9ca3;
-  --color-idk-tint: #1f2024;
+  --color-yes: light-dark(oklch(0.52 0.14 155), oklch(0.82 0.15 155));
+  --color-yes-tint: light-dark(oklch(0.62 0.15 155 / 0.14), oklch(0.82 0.15 155 / 0.14));
+  --color-no: light-dark(oklch(0.55 0.19 28), oklch(0.75 0.16 25));
+  --color-no-tint: light-dark(oklch(0.6 0.19 28 / 0.12), oklch(0.75 0.16 25 / 0.14));
+  --color-idk: light-dark(#6a6054, #aaa3b8);
+  --color-idk-tint: light-dark(#efe7d9, #2a2634);
 
   /* Calendar */
-  --color-cal-solved: oklch(0.62 0.12 155);
-  --color-cal-unsolved: oklch(0.58 0.15 25);
+  --color-cal-solved: light-dark(oklch(0.62 0.14 155), oklch(0.62 0.12 155));
+  --color-cal-unsolved: light-dark(oklch(0.62 0.17 28), oklch(0.58 0.15 25));
 
   /* Overlay */
-  --color-overlay: rgb(5 5 6 / 0.72);
-  --overlay-blur: 3px;
+  --color-overlay: light-dark(rgb(40 30 20 / 0.45), rgb(5 4 8 / 0.72));
+  --overlay-blur: 4px;
 
   /* Typography */
-  --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --font-display: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --text-meta: 12px;
   --text-label: 14px;
   --text-body: 15px;
-  --text-wordmark: 18px;
+  --text-wordmark: 22px;
 
   /* Spacing */
-  --space-page: 20px;
+  --space-page: 16px;
   --space-block: 22px;
   --space-row: 13px;
-  --content-max-width: 520px;
-  --header-height: 56px;
+  --content-max-width: 560px;
+  --game-max-width: 1080px;
+  --header-height: 60px;
 
   /* Radius */
-  --radius-control: 12px;
-  --radius-card: 14px;
-  --radius-card-lg: 16px;
-  --radius-modal: 24px;
+  --radius-control: 14px;
+  --radius-card: 18px;
+  --radius-card-lg: 24px;
+  --radius-modal: 28px;
   --radius-sheet: 28px;
   --radius-pill: 999px;
-  --radius-cal: 7px;
+  --radius-cal: 8px;
+  --radius-bubble: 20px;
 
   /* Sizes */
-  --control-height: 48px;
+  --control-height: 52px;
   --hit-target: 44px;
   --avatar-size: 160px;
 
   /* Elevation */
-  --shadow-modal: 0 30px 80px rgb(0 0 0 / 0.55);
-  --avatar-ring: 0 0 0 8px #141518;
+  --shadow-color: light-dark(rgb(60 40 20 / 0.16), rgb(0 0 0 / 0.55));
+  --shadow-card: 0 1px 2px var(--shadow-color), 0 14px 34px -16px var(--shadow-color);
+  --shadow-modal: 0 30px 80px light-dark(rgb(60 40 20 / 0.25), rgb(0 0 0 / 0.6));
+  --avatar-ring: 0 0 0 8px var(--color-accent-tint);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 @media (min-width: 768px) {
   :root {
     --space-page: 32px;
-    --header-height: 64px;
+    --header-height: 68px;
     --avatar-size: 190px;
-    --avatar-ring: 0 0 0 10px #141518;
   }
 }

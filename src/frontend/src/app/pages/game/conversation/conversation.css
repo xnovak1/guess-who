@@ -1,0 +1,262 @@
+:host {
+  display: block;
+}
+
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exchange {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: arrive 280ms ease-out;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.message {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.message.you {
+  flex-direction: row-reverse;
+  padding-left: 48px;
+}
+
+.message.host {
+  padding-right: 48px;
+}
+
+.bubble {
+  margin: 0;
+  padding: 11px 15px;
+  border-radius: var(--radius-bubble);
+  font-size: var(--text-body);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.bubble p {
+  margin: 0;
+}
+
+.bubble p + p {
+  margin-top: 6px;
+}
+
+.you .bubble {
+  border-bottom-right-radius: 6px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 500;
+}
+
+.host .bubble {
+  border: 1px solid var(--color-border);
+  border-bottom-left-radius: 6px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.number {
+  flex: 0 0 auto;
+  padding-bottom: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-faint);
+}
+
+.face {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, var(--color-accent), oklch(0.4 0.18 300));
+  color: var(--color-gold);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  rotate: -6deg;
+}
+
+.fine {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.fine .yes {
+  color: var(--color-yes);
+}
+
+.fine .no {
+  color: var(--color-no);
+}
+
+/* Answers: colored by the exchange's data-answer. */
+.reply {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  animation: pop 420ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+[data-answer='Yes'] .reply {
+  border-color: transparent;
+  background: var(--color-yes-tint);
+  color: var(--color-yes);
+}
+
+[data-answer='No'] .reply {
+  border-color: transparent;
+  background: var(--color-no-tint);
+  color: var(--color-no);
+}
+
+[data-answer='DontKnow'] .reply {
+  color: var(--color-text-muted);
+}
+
+/* The win */
+.win .bubble {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px 10px 10px;
+  border: 2px solid var(--color-gold);
+}
+
+.win-photo {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+.reply.correct {
+  color: var(--color-text);
+  font-size: 20px;
+  animation: none;
+}
+
+.win-name {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* Waiting */
+.typing {
+  padding: 15px 16px;
+}
+
+.dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-text-faint);
+  animation: blink 1.2s infinite ease-in-out both;
+}
+
+.dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes blink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+/* Starters */
+.starters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 40px;
+}
+
+.starters-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1.5px solid var(--color-accent-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-size: var(--text-label);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 150ms,
+    transform 150ms;
+}
+
+.chip:hover {
+  background: var(--color-accent-tint);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exchange,
+  .reply,
+  .dots span {
+    animation: none;
+  }
+
+  .chip {
+    transition: none;
+  }
+}
