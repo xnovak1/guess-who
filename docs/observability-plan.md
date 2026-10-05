@@ -62,7 +62,7 @@ The work is split into phases. Each phase ends in a pull request that can be shi
 
 ### Phase 1: Telemetry pipeline and a first dashboard (done)
 
-Implemented on branch `docs/grafana-observability-plan`.
+Implemented on branch `feature/grafana-observability`.
 
 **Deployment**
 
