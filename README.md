@@ -60,8 +60,8 @@ The deployment runs three containers. Only the frontend publishes a port:
 
 | Service    | Image                                         | Network                     |
 |------------|-----------------------------------------------|-----------------------------|
-| `frontend` | nginx serving the Angular build; proxies `/api` | `app` (port `HTTP_PORT` → 8080) |
-| `backend`  | ASP.NET API on 8080, non-root                  | `app`, `data`               |
+| `frontend` | nginx serving the Angular build; proxies `/api` | `default` (port `HTTP_PORT` → 8080) |
+| `backend`  | ASP.NET API on 8080, non-root                  | `default`, `data`           |
 | `db`       | PostgreSQL 18                                  | `data` (internal, no internet) |
 
 The backend is reachable only through the frontend's `/api` proxy. It still has outbound internet access for Wikipedia and the LLM provider. The database is on an internal network. Photos and knowledge texts go to an external S3-compatible bucket.
