@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
 namespace Microsoft.Extensions.Hosting;
@@ -17,6 +18,21 @@ public static class Extensions
 {
     private const string HealthEndpointPath = "/health";
     private const string AlivenessEndpointPath = "/alive";
+
+    /// <summary>Telemetry's <c>service.name</c> when <c>OTEL_SERVICE_NAME</c> is not set (Aspire and compose set it).</summary>
+    private const string DefaultServiceName = "guesswho-backend";
+
+    // Built-in .NET meters that the ASP.NET Core and runtime instrumentation do not register themselves.
+    private static readonly string[] FrameworkMeters =
+    [
+        "Microsoft.AspNetCore.RateLimiting",
+        "Microsoft.AspNetCore.Identity",
+        "Microsoft.AspNetCore.Diagnostics",
+        "Microsoft.EntityFrameworkCore",
+    ];
+
+    // Npgsql emits database spans and metrics under this name; listening by name keeps this project free of Npgsql.
+    private const string NpgsqlTelemetry = "Npgsql";
 
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
         where TBuilder : IHostApplicationBuilder
@@ -43,15 +59,26 @@ public static class Extensions
             logging.IncludeScopes = true;
         });
 
-        builder.Services.AddOpenTelemetry()
+        var openTelemetry = builder.Services.AddOpenTelemetry();
+        if (string.IsNullOrWhiteSpace(builder.Configuration["OTEL_SERVICE_NAME"]))
+        {
+            openTelemetry.ConfigureResource(resource => resource.AddService(DefaultServiceName));
+        }
+
+        openTelemetry
             .WithMetrics(metrics => metrics
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddRuntimeInstrumentation()
-                .AddMeter("GuessWho.*"))
+                .AddMeter(FrameworkMeters)
+                .AddMeter(NpgsqlTelemetry)
+                .AddMeter("GuessWho.*")
+                // Latency histograms carry the trace of a sample request, so Grafana links a slow bucket to its trace.
+                .SetExemplarFilter(ExemplarFilterType.TraceBased))
             .WithTracing(tracing => tracing
                 .AddSource(builder.Environment.ApplicationName)
                 .AddSource("GuessWho.*")
+                .AddSource(NpgsqlTelemetry)
                 .AddAspNetCoreInstrumentation(options =>
                     options.Filter = context =>
                         !context.Request.Path.StartsWithSegments(HealthEndpointPath)
@@ -60,7 +87,7 @@ public static class Extensions
 
         if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
         {
-            builder.Services.AddOpenTelemetry().UseOtlpExporter();
+            openTelemetry.UseOtlpExporter();
         }
 
         return builder;
