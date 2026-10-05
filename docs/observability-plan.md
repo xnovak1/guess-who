@@ -2,7 +2,7 @@
 
 **User story.** As an admin, I want a Grafana dashboard where I can monitor the metrics and traces of Guess Who, so that I can see how the system behaves in production and find the cause when it misbehaves.
 
-## 1. Where we are today
+## 1. Where we were before phase 1
 
 | Area | State |
 |---|---|
@@ -17,116 +17,88 @@ So the backend is already mostly instrumented. The main work is to **give produc
 
 ## 2. Target architecture
 
-Decided: **self-hosted**, Grafana on **its own subdomain with Grafana's own login**, **no alerts**, **7 days of retention for everything**, **logs included**.
+Decided: **self-hosted**, Grafana on **its own subdomain with Grafana's own login**, **no alerts**, **7 days of retention for everything**, **logs included**, **with an OpenTelemetry Collector**.
 
 ```
-                       ┌──────────────── docker compose (deploy/) ─────────────────┐
- browser ──► frontend ─┼─► backend ──OTLP metrics──► Prometheus ◄── span metrics,  │
-   (nginx)             │           ──OTLP traces───► Tempo  ──────── service graph │
-                       │           ──OTLP logs─────► Loki                          │
- admin ──HTTPS (Coolify)─► grafana ──queries──► Prometheus / Tempo / Loki          │
-                       └───────────────────────────────────────────────────────────┘
+                       ┌─────────────────────── docker compose (deploy/) ───────────────────────┐
+ browser ──► frontend ─┼─► backend ──OTLP──► otel-collector ──┬─► Prometheus  (metrics) ◄─┐       │
+   (nginx)             │                                      ├─► Tempo       (traces) ───┘ span  │
+                       │                                      └─► Loki        (logs)    metrics,  │
+                       │                                                                service   │
+ admin ──HTTPS (Coolify)─► grafana ──queries──► Prometheus / Tempo / Loki               graph     │
+                       └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-That means **four new services**: one store per signal plus Grafana. There is no OpenTelemetry Collector. All three stores take OTLP natively, and the backend's OTLP exporter can send each signal to its own endpoint (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `…_METRICS_ENDPOINT`, `…_LOGS_ENDPOINT`).
+That makes **five new services**:
 
-- **Prometheus 3** stores metrics. It takes OTLP natively (`--web.enable-otlp-receiver`), keeps exemplars (`--enable-feature=exemplar-storage`) so latency panels link to traces, and accepts remote-write from Tempo.
-- **Grafana Tempo** stores traces. Its metrics generator produces span metrics and a **service graph** (backend → Postgres, S3, Wikipedia, LLM provider).
-- **Grafana Loki** stores logs. Logs carry `trace_id`, so you can jump trace → logs and logs → trace.
-- **Grafana** gets its data sources and dashboards from files in the repository, so they are reviewed in pull requests and reproduced on every deployment.
+- The **OpenTelemetry Collector** is the backend's single OTLP endpoint. It batches the data, protects itself with a memory limit, adds `deployment.environment`, and forwards each signal to its store. Its own health shows up in Prometheus. A later Postgres/nginx receiver or sampling only needs collector config.
+- **Prometheus 3** stores metrics. It takes OTLP natively, keeps exemplars (so latency panels link to traces) and accepts remote-write from Tempo.
+- **Grafana Tempo** stores traces. Its metrics generator produces span metrics and the **service graph**.
+- **Grafana Loki** stores logs, with their `trace_id`, so you can jump trace → logs and logs → trace.
+- **Grafana** gets its data sources and dashboards from files in the repository.
 
 ### Why not fewer services?
 
-Metrics, traces and logs need different storage and different query languages (PromQL, TraceQL, LogQL), so there is one store each. The options for going below four, and why they were not chosen:
+Metrics, traces and logs need different storage and query languages (PromQL, TraceQL, LogQL), so there is one store each.
 
-| Option | Services | Why not |
+| Option | Services | Verdict |
 |---|---|---|
-| **Separate stores, no collector (chosen)** | 4 | |
-| Separate stores + OpenTelemetry Collector | 5 | The collector adds central batching, filtering, sampling and receivers for Postgres/nginx metrics. None of that is needed now: health checks are already filtered in the app, and the SDK batches. It can be added later without changing the app (just point the endpoints at it). |
-| `grafana/otel-lgtm` (collector, Prometheus, Tempo, Loki and Grafana in one image) | 1 | Grafana describes it as an image for development, demos and testing. It turns on anonymous admin access by default, which would have to be overridden reliably, because Grafana is public. Retention and config are harder to control, and all parts can only be upgraded together. A good fit for **local development** (see phase 4), not for production. |
-| One general-purpose store (ClickHouse with Grafana's ClickHouse plugin, or OpenObserve) | 2–3 | No PromQL. Grafana's ready-made correlations (exemplars, trace → logs, service graph) and community dashboards assume Prometheus, Tempo and Loki. It would be more custom work for a small saving. |
+| **Separate stores + OpenTelemetry Collector (chosen)** | 5 | |
+| Separate stores, no collector | 4 | Works, because all three stores take OTLP. The collector was kept as one stable endpoint for the app and a place for future processing. |
+| `grafana/otel-lgtm` (all in one image) | 1 | Grafana describes it as an image for development, demos and testing. It turns on anonymous admin access by default, and its retention is harder to control. A good fit for **local development** (phase 4) only. |
+| One general-purpose store (ClickHouse, OpenObserve) | 2–3 | No PromQL. Loses Grafana's ready-made correlations. |
 
-The four services need roughly 0.8–1.2 GB RAM together at this app's traffic. With 7 days of retention, disk use stays small (expect well under 5 GB).
+Memory limits: collector 256 MB; Prometheus, Tempo and Loki 512 MB each; Grafana 768 MB. In the local test with steady traffic, the five used about 0.8 GB together: Grafana 365 MB, Tempo 255 MB, Loki 86 MB, collector 52 MB, Prometheus 46 MB.
 
 ### Grafana access
 
 Grafana gets its own subdomain through Coolify (for example `grafana.<domain>`). It has its own admin login, sign-up and anonymous access are off, and the password is `GRAFANA_ADMIN_PASSWORD` in `.env`.
 
-**Networking constraint (from `docker-compose.yml`).** A service that Coolify's Traefik routes to must be on **exactly one** network, or Traefik intermittently returns 504 errors. So `grafana` gets no `networks:` key, just like `frontend`. Prometheus, Tempo and Loki also stay on `default`, so the backend and Grafana can reach them. None of the three publishes a port or has a Coolify domain, so only Grafana is reachable from outside.
+**Networking constraint (from `docker-compose.yml`).** A service that Coolify's Traefik routes to must be on **exactly one** network, or Traefik intermittently returns 504 errors. So `grafana` gets no `networks:` key, just like `frontend`. The collector and the stores also stay on `default`; none of them publishes a port or has a domain.
 
 ## 3. Work breakdown
 
 The work is split into phases. Each phase ends in a pull request that can be shipped on its own, and **phase 1 already fulfils the user story.**
 
-### Phase 1: Telemetry pipeline and a first dashboard (MVP)
+### Phase 1: Telemetry pipeline and a first dashboard (done)
 
-**Deployment (`deploy/`)**
+Implemented on branch `docs/grafana-observability-plan`.
 
-- Add four new services to `deploy/docker-compose.yml`. Each has a pinned image version (no `latest`), `restart: unless-stopped`, a memory limit and a named volume.
-  - **`prometheus`** (`prom/prometheus`) is started with these flags:
-    - `--web.enable-otlp-receiver` and `--web.enable-remote-write-receiver`
-    - `--enable-feature=exemplar-storage`
-    - `--storage.tsdb.retention.time=${TELEMETRY_RETENTION_DAYS:-7}d`
+**Deployment**
 
-    In `prometheus.yml`, set `otlp.promote_resource_attributes` (`service.name`, `service.instance.id`, `deployment.environment`) so these become labels.
-  - **`tempo`** (`grafana/tempo`) keeps traces on local storage and receives OTLP over HTTP on 4318. Set the block retention to 168h. Turn on the metrics generator (`service-graphs`, `span-metrics`) and have it remote-write to Prometheus.
-  - **`loki`** (`grafana/loki`) runs as a single binary with filesystem storage. It takes OTLP at `/otlp/v1/logs`. Set retention to 168h, with the compactor's retention turned on.
-  - **`grafana`** (`grafana/grafana`) gets this environment:
-    - `GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?…}`
-    - `GF_USERS_ALLOW_SIGN_UP=false` and `GF_AUTH_ANONYMOUS_ENABLED=false`
-    - `GF_SERVER_ROOT_URL=${GRAFANA_URL}` and `GF_SECURITY_COOKIE_SECURE=true`
+- `deploy/docker-compose.yml` has five new services. Each has a memory limit and `restart: unless-stopped`; the stores and Grafana also have a named volume.
+- **Configuration is baked into the images.** [`deploy/observability.Dockerfile`](../deploy/observability.Dockerfile) has one stage per service, and pins the versions: collector-contrib 0.162.0, Prometheus 3.15.0, Tempo 3.0.0, Loki 3.7.8, Grafana 13.2.3. Bind mounts would come up empty where compose runs outside the repository checkout (Coolify).
+- Config files in [`deploy/observability/`](../deploy/observability):
+  - `otel-collector.yaml`: an OTLP receiver; the processors `memory_limiter`, `resource` and `batch`; one exporter per store.
+  - `prometheus.yml`: promotes `deployment.environment`, and the meter name as `otel_scope_name`, to labels. It also scrapes the collector's own metrics.
+  - `tempo.yaml`: 168h retention. Tempo 3 has no compactor any more, so retention is set under `backend_scheduler`/`backend_worker`. The service graph names the backend's dependencies by `db.system.name` and `server.address`.
+  - `loki.yaml`: 168h retention through the compactor.
+  - `grafana/provisioning`: the data sources, cross-linked (exemplars → Tempo, Tempo ↔ Loki by `trace_id`, Tempo → Prometheus for the service graph), and the dashboard provider.
+- The backend gets these settings:
+  - `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317`
+  - `OTEL_SERVICE_NAME=guesswho-backend`
+  - `OTEL_METRIC_EXPORT_INTERVAL=15000`. The default is 60 s, which is too coarse for Grafana's rate windows.
+- New settings in `.env.example`: `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` (required), `GRAFANA_URL`, `GRAFANA_COOKIE_SECURE`, `GRAFANA_BIND`, `GRAFANA_PORT` and `DEPLOY_ENVIRONMENT`.
 
-    Port 3000 is published only through `GRAFANA_BIND`/`GRAFANA_PORT`, which work like `HTTP_BIND`/`HTTP_PORT` for hosts without Coolify. With Coolify, you assign the subdomain to the `grafana` service on port 3000.
-- The backend's environment (HTTP/protobuf, one endpoint per signal):
-  ```yaml
-  OTEL_SERVICE_NAME: guesswho-backend
-  OTEL_RESOURCE_ATTRIBUTES: deployment.environment=${DEPLOY_ENVIRONMENT:-production}
-  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
-  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://prometheus:9090/api/v1/otlp/v1/metrics
-  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces
-  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://loki:3100/otlp/v1/logs
-  ```
-- Config files go in a new folder, `deploy/observability/`:
-  ```
-  deploy/observability/
-    prometheus.yml
-    tempo.yaml
-    loki.yaml
-    grafana/provisioning/datasources/datasources.yaml   # Prometheus, Tempo, Loki, cross-linked
-    grafana/provisioning/dashboards/dashboards.yaml     # file provider → folder "Guess Who"
-    grafana/dashboards/*.json
-  ```
-- The data sources are linked to each other:
-  - Prometheus exemplars → Tempo, by `trace_id`.
-  - Tempo → Loki (trace to logs, by `trace_id`).
-  - Tempo → Prometheus (span metrics, service graph).
-  - Loki's derived field `trace_id` → Tempo.
-- `deploy/.env.example`: add `GRAFANA_ADMIN_PASSWORD`, `GRAFANA_URL`, `TELEMETRY_RETENTION_DAYS` (7) and `DEPLOY_ENVIRONMENT`, each with comments in the style of the existing ones.
+**Backend** (`GuessWho.ServiceDefaults/Extensions.cs`, covered by `TelemetryTests` in the integration tests)
 
-**Backend (`src/aspire/GuessWho.ServiceDefaults/Extensions.cs`)**
+- Npgsql spans and metrics are collected (by name, so ServiceDefaults has no Npgsql dependency).
+- New meters: `Microsoft.AspNetCore.RateLimiting`, `…Identity`, `…Diagnostics` and `Microsoft.EntityFrameworkCore`.
+- Exemplars are trace-based.
+- `service.name` falls back to `guesswho-backend` when `OTEL_SERVICE_NAME` is not set.
+- The LLM telemetry still runs without sensitive data. A local check found no question texts in traces or logs.
 
-- Today the OTLP exporter is turned on only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Also turn it on when any of the per-signal endpoints is set. Aspire keeps working as before, because it sets the general endpoint.
-- Add `.AddSource("Npgsql")` and `.AddMeter("Npgsql")` to collect database spans and pool/command metrics. Using the names instead of the `Npgsql.OpenTelemetry` package keeps ServiceDefaults free of a Npgsql dependency. Check that the architecture tests still pass.
-- Add the built-in ASP.NET Core / .NET meters that the instrumentation package does not register by itself:
-  - `Microsoft.AspNetCore.RateLimiting`: rejections by the question and auth limiters.
-  - `Microsoft.AspNetCore.Identity`: sign-ins and lockouts (new in .NET 10).
-  - `Microsoft.AspNetCore.Diagnostics`: unhandled exceptions.
-  - `Microsoft.EntityFrameworkCore`.
-- Turn on trace-based exemplars (`metrics.SetExemplarFilter(ExemplarFilterType.TraceBased)`).
-- Make sure `service.name` falls back to `guesswho-backend` when `OTEL_SERVICE_NAME` is missing (`ConfigureResource(r => r.AddService(...))`), so no data shows up as `unknown_service`.
-- Keep `EnableSensitiveData` **off** on the LLM telemetry. Question text, prompts and the day's person must not end up in traces or logs. They would spoil the puzzle for anyone with Grafana access, and they could hold personal data.
+**Dashboard "Guess Who · Service overview"** (`grafana/dashboards/service-overview.json`) has these rows:
 
-**First dashboard: "Guess Who · Service overview"**
+- **Overview:** key numbers.
+- **HTTP API:** rate by route and status, latency with exemplars, rate limiter, sign-ins and registrations.
+- **LLM:** calls, p95 latency, errors and tokens, for the answer engine and the summarizer separately.
+- **Dependencies:** outgoing HTTP by host, database operations, latency and connections, EF Core.
+- **Traces and logs:** service graph, slow or failed requests, warnings and errors.
+- **Runtime:** CPU, memory, GC and thread pool.
+- **Telemetry pipeline:** collector sent/failed/refused (collapsed).
 
-- Request rate, error rate (5xx and 4xx separately) and p50/p95/p99 latency, per route (`http.route`), from `http_server_request_duration_seconds`, with exemplars.
-- Active requests, rate-limiter rejections and unhandled exceptions.
-- Runtime: CPU, working set, GC heap and collections, and thread-pool queue length.
-- Outgoing HTTP by host (Wikipedia, S3, LLM provider): rate, errors and latency.
-- Database: Npgsql command duration and rate, and connection pool use.
-- Recent errors: a Loki logs panel at level `Error` and above.
-- A "Recent slow / failed traces" table (Tempo TraceQL: `{ status = error } || { duration > 2s }`) and the Tempo service graph.
-
-**Docs:** add an "Observability" section to the README covering how to reach Grafana, where the config lives, how to change retention and how to add a dashboard.
+**CI:** [`deploy/observability/validate.sh`](../deploy/observability/validate.sh) runs in the `Docker images` job. It builds each stage and runs the service's own validator on the baked config. It also starts Grafana and checks that every dashboard and data source provisions.
 
 ### Phase 2: Domain metrics and product dashboards
 
@@ -161,31 +133,27 @@ There are no alerts (decided). This phase only adds infrastructure metrics, and 
 
 - **PostgreSQL metrics** with `postgres_exporter`, using a read-only monitoring role. It is a fifth service and needs the internal `data` network. It publishes no ports.
 - **nginx metrics:** `stub_status` on an internal-only location, scraped by Prometheus through `nginx-prometheus-exporter`. This shows request and connection counts at the edge, including requests that never reach the backend.
-- If more than one exporter is wanted, an OpenTelemetry Collector with its `postgresql`, `nginx` and `docker_stats` receivers can replace them all. The collector then also becomes the backend's OTLP endpoint: change three environment variables, not the app.
+- Instead of separate exporters, the collector's `postgresql`, `nginx` and `docker_stats` receivers can do all of this. That needs collector config only, plus the `data` network for PostgreSQL.
 
 ### Phase 4: Optional improvements
 
 - A **"Monitoring" link** in the admin dashboard's tab bar, pointing at the configured Grafana URL. This is a frontend change, so its pull request needs screenshots (desktop + 390 px), as `CLAUDE.md` requires.
 - **Local Grafana under Aspire:** an opt-in AppHost switch (`Observability:Grafana=true`) that adds the all-in-one `grafana/otel-lgtm` container (fine for development) and points the backend's OTLP at it instead of the Aspire dashboard. Dashboards can then be built and tested locally against real data.
 - **Frontend real-user monitoring** (Grafana Faro): web vitals, JS errors, front-to-back traces. This needs CSP changes in `deploy/nginx` and an endpoint reachable from browsers (Grafana Alloy or a collector). Weigh it against privacy before starting.
-- **Sampling** once traffic makes trace storage noticeable: head sampling in the SDK (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`), or tail sampling in a collector to keep all errors and slow traces. At today's volume, keep 100%.
+- **Sampling** once traffic makes trace storage noticeable: head sampling in the SDK (`OTEL_TRACES_SAMPLER=parentbased_traceidratio`), or tail sampling in the collector to keep all errors and slow traces. At today's volume, keep 100%.
 
 ## 4. Testing and CI
 
 - **Unit tests** (test-first): every domain metric is recorded with the right value and tags (`MetricCollector<T>`), and no forbidden tags appear.
 - **Integration test:** with an in-memory OTel exporter on the `WebApplicationFactory`, asking a question produces the expected span tree (HTTP → game span → `gen_ai` span) and the `guesswho.game.questions` metric.
-- **Unit test of the exporter switch:** the OTLP exporter is turned on by the general endpoint and by each per-signal endpoint, and stays off without them.
-- **Config validation in `ci.yml`** (new steps next to the existing compose validation):
-  - `promtool check config deploy/observability/prometheus.yml`
-  - `tempo` / `loki` `-config.verify` (or a dry start)
-  - JSON lint of the dashboards and a check that every dashboard has a stable `uid`
-  - `docker compose config` with the new required variables set to dummies
+- **Config validation in `ci.yml`** (done in phase 1): `deploy/observability/validate.sh` and `docker compose config` with the new required variables.
+- **Telemetry integration test** (done in phase 1): `TelemetryTests` checks that database calls are traced and measured and that the service is named.
 - **Smoke test (manual, then in `deploy.yml`):** after deployment, `GET <GRAFANA_URL>/api/health` returns `ok`, and a Prometheus query for `up{service_name="guesswho-backend"}` returns data. This can run through Grafana's API with a service-account token stored as a secret.
 
 ## 5. Security and privacy checklist
 
-- Only Grafana is reachable from outside. Prometheus, Tempo and Loki publish no ports and have no domain.
-- Grafana: strong admin password from `.env`, no sign-up, no anonymous access, HTTPS through Coolify, `GF_SECURITY_COOKIE_SECURE=true`.
+- Only Grafana is reachable from outside. The collector, Prometheus, Tempo and Loki publish no ports and have no domain.
+- Grafana: strong admin password from `.env`, no sign-up, no anonymous access, HTTPS through Coolify, `GRAFANA_COOKIE_SECURE=true` behind HTTPS, and no calls home (update checks and usage reporting off).
 - No secrets in telemetry: check that the LLM and S3 HTTP spans carry no `Authorization` headers or API keys in URLs (the default HttpClient instrumentation records no headers; keep it that way).
 - No puzzle spoilers or question text in metrics, traces or logs (`EnableSensitiveData=false`; review log messages that include the person's name).
 - 7-day retention on every store, so personal data in logs (IPs, usernames) is gone after a week.
@@ -210,4 +178,4 @@ There are no alerts (decided). This phase only adds infrastructure metrics, and 
 | Alerts | None |
 | Retention | 7 days for metrics, traces and logs |
 | Logs | Included (Loki) |
-| Number of services | Four: Prometheus, Tempo, Loki, Grafana (no collector; see "Why not fewer services?") |
+| Number of services | Five: OpenTelemetry Collector, Prometheus, Tempo, Loki, Grafana (see "Why not fewer services?") |

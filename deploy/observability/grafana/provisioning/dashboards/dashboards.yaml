@@ -1,0 +1,11 @@
+# Loads the dashboards in deploy/observability/grafana/dashboards into the "Guess Who" folder. They are
+# managed in the repository: edit the JSON (export it from Grafana) instead of saving changes in the UI.
+apiVersion: 1
+
+providers:
+  - name: guess-who
+    folder: Guess Who
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards
