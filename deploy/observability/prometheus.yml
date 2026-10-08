@@ -1,0 +1,23 @@
+# Prometheus stores the backend's metrics (pushed over OTLP by the collector) and Tempo's span metrics
+# (remote-write). Retention is a command-line flag in docker-compose.yml.
+global:
+  scrape_interval: 30s
+
+# OTLP resource attributes that become labels on every series. service.name becomes the "job" label and
+# service.instance.id the "instance" label on their own.
+otlp:
+  promote_resource_attributes:
+    - deployment.environment
+  # Adds otel_scope_name (the .NET meter), e.g. to tell the answer engine's LLM calls from the summarizer's.
+  promote_scope_metadata: true
+
+storage:
+  tsdb:
+    # Batched OTLP pushes can arrive slightly out of order.
+    out_of_order_time_window: 10m
+
+scrape_configs:
+  # The telemetry pipeline's own health: dropped or failed exports.
+  - job_name: otel-collector
+    static_configs:
+      - targets: ["otel-collector:8888"]

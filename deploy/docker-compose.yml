@@ -1,6 +1,8 @@
-# Production-style deployment: frontend (nginx + Angular), backend (ASP.NET) and database (PostgreSQL 18).
-# Only the frontend publishes a port; the backend is reached through the frontend's /api proxy, and the
-# database sits on an internal network without internet access.
+# Production-style deployment: frontend (nginx + Angular), backend (ASP.NET) and database (PostgreSQL 18),
+# plus observability: the backend's metrics, traces and logs go through an OpenTelemetry Collector to
+# Prometheus, Tempo and Loki, and admins look at them in Grafana.
+# Only the frontend and Grafana publish a port; the backend is reached through the frontend's /api proxy, and
+# the database sits on an internal network without internet access.
 #
 #   cp deploy/.env.example deploy/.env   # then fill it in
 #   docker compose -f deploy/docker-compose.yml up -d --build
@@ -65,6 +67,11 @@ services:
       Catalog__Summarizer__BackfillOnStartup: ${KNOWLEDGE_SUMMARIZER_BACKFILL:-true}
       RateLimiting__QuestionsPerMinute: ${QUESTIONS_PER_MINUTE:-30}
       RateLimiting__AuthAttemptsPerMinute: ${AUTH_ATTEMPTS_PER_MINUTE:-10}
+      # Metrics, traces and logs go to the collector (see deploy/observability).
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: guesswho-backend
+      # Push metrics every 15 s (the default is 60 s), so dashboards stay current.
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
     volumes:
       # Keys of the sign-in and antiforgery cookies; without them every restart signs everybody out.
       - data-protection-keys:/keys
@@ -76,6 +83,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     restart: unless-stopped
 
   db:
@@ -96,6 +105,100 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # Observability. Only Grafana is reachable from outside; the collector and the three stores publish no ports.
+  # Every store keeps its data for 7 days. The images carry their configuration from deploy/observability
+  # (see deploy/observability.Dockerfile).
+  otel-collector:
+    build:
+      context: ..
+      dockerfile: deploy/observability.Dockerfile
+      target: otel-collector
+    image: guess-who-otel-collector
+    environment:
+      DEPLOY_ENVIRONMENT: ${DEPLOY_ENVIRONMENT:-production}
+    depends_on:
+      - prometheus
+      - tempo
+      - loki
+    mem_limit: 256m
+    restart: unless-stopped
+
+  prometheus:
+    build:
+      context: ..
+      dockerfile: deploy/observability.Dockerfile
+      target: prometheus
+    image: guess-who-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      # Metrics arrive over OTLP (collector) and remote-write (Tempo's span metrics and service graph).
+      - --web.enable-otlp-receiver
+      - --web.enable-remote-write-receiver
+      # Latency histograms keep sample trace ids, so Grafana links them to Tempo.
+      - --enable-feature=exemplar-storage
+    volumes:
+      - prometheus-data:/prometheus
+    mem_limit: 512m
+    restart: unless-stopped
+
+  tempo:
+    build:
+      context: ..
+      dockerfile: deploy/observability.Dockerfile
+      target: tempo
+    image: guess-who-tempo
+    command: ["-target=all", "-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - tempo-data:/var/tempo
+    mem_limit: 512m
+    restart: unless-stopped
+
+  loki:
+    build:
+      context: ..
+      dockerfile: deploy/observability.Dockerfile
+      target: loki
+    image: guess-who-loki
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - loki-data:/loki
+    mem_limit: 512m
+    restart: unless-stopped
+
+  grafana:
+    build:
+      context: ..
+      dockerfile: deploy/observability.Dockerfile
+      target: grafana
+    image: guess-who-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      # Used when Grafana starts for the first time; afterwards change it in Grafana (or with grafana cli).
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in deploy/.env}
+      GF_SERVER_ROOT_URL: ${GRAFANA_URL:-http://localhost:3000}
+      GF_SECURITY_COOKIE_SECURE: ${GRAFANA_COOKIE_SECURE:-false}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    ports:
+      # Behind a reverse proxy on the same host (e.g. Coolify's), bind to 127.0.0.1 or another free port.
+      - "${GRAFANA_BIND:-0.0.0.0}:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    # No "networks:" on purpose, like the frontend: Coolify's proxy routes to Grafana and needs it on exactly
+    # one network.
+    depends_on:
+      - prometheus
+      - tempo
+      - loki
+    mem_limit: 768m
+    restart: unless-stopped
+
 networks:
   data:
     internal: true
@@ -103,3 +206,7 @@ networks:
 volumes:
   db-data: {}
   data-protection-keys: {}
+  prometheus-data: {}
+  tempo-data: {}
+  loki-data: {}
+  grafana-data: {}

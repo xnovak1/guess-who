@@ -56,13 +56,15 @@ Only one AppHost can run at a time: the backend (5180) and dashboard (15180) use
 
 ## Deploy (docker compose)
 
-The deployment runs three containers. Only the frontend publishes a port:
+The deployment runs three app containers plus five for [observability](#observability-grafana). Only the frontend and Grafana publish a port:
 
 | Service    | Image                                         | Network                     |
 |------------|-----------------------------------------------|-----------------------------|
 | `frontend` | nginx serving the Angular build; proxies `/api` | `default` (port `HTTP_PORT` → 8080) |
 | `backend`  | ASP.NET API on 8080, non-root                  | `default`, `data`           |
 | `db`       | PostgreSQL 18                                  | `data` (internal, no internet) |
+| `grafana`  | Grafana with the Guess Who dashboards           | `default` (port `GRAFANA_PORT` → 3000) |
+| `otel-collector`, `prometheus`, `tempo`, `loki` | telemetry pipeline and stores | `default`, no published ports |
 
 The backend is reachable only through the frontend's `/api` proxy. It still has outbound internet access for Wikipedia and the LLM provider. The database is on an internal network. Photos and knowledge texts go to an external S3-compatible bucket.
 
@@ -84,6 +86,34 @@ Then open `http://<host>:8080` (or your `HTTP_PORT`).
   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local-s3.yml up -d --build
   ```
 
+## Observability (Grafana)
+
+The backend sends its metrics, traces and logs over OTLP to an OpenTelemetry Collector, which forwards them to Prometheus (metrics), Tempo (traces) and Loki (logs). Admins look at them in Grafana. Each store keeps 7 days of data. Locally under Aspire, the same telemetry goes to the Aspire dashboard instead.
+
+- **Access:** Grafana runs on its own subdomain. With Coolify, assign the domain (e.g. `https://grafana.example.com`) to the `grafana` service on port 3000. Then set `GRAFANA_URL` to it and `GRAFANA_COOKIE_SECURE=true`. Sign in as `GRAFANA_ADMIN_USER` (default `admin`) with `GRAFANA_ADMIN_PASSWORD`. That password only applies on Grafana's first start; change it in Grafana afterwards. Sign-up and anonymous access are off. Without Coolify, Grafana listens on `GRAFANA_PORT` (3000); `GRAFANA_BIND=127.0.0.1` keeps it off the public interface behind a reverse proxy.
+- **Dashboard:** *Dashboards → Guess Who → Service overview* shows:
+  - **HTTP API:** requests, errors and latency per route, rate limiting, sign-ins and registrations.
+  - **LLM:** answer-engine and summarizer calls, latency, errors and tokens.
+  - **Dependencies:** PostgreSQL, S3, Wikipedia and the LLM provider.
+  - **Traces and logs:** a service graph, slow or failed requests, and warnings and errors.
+  - **Runtime:** .NET CPU, memory, GC and thread pool.
+  - **Telemetry pipeline:** the collector's own health.
+- **Moving between metrics, traces and logs:**
+  - The dots on the latency charts are exemplars. Click one to open that request's trace.
+  - In a trace, *Logs for this span* shows its log lines.
+  - In a log line, *View trace* opens its trace.
+- **Configuration** lives in [`deploy/observability`](deploy/observability). [`deploy/observability.Dockerfile`](deploy/observability.Dockerfile) bakes it into the images, so a config change needs a rebuild (`docker compose … up -d --build`). The image versions are pinned there; their config formats change between major versions.
+- **Changing a dashboard:**
+  1. Edit it in Grafana.
+  2. Export it as JSON (*Export → Export as JSON*, without "Export for sharing externally").
+  3. Save the export over the file in `deploy/observability/grafana/dashboards/` (new dashboards go in the same folder).
+  4. Keep the dashboard's `uid` stable.
+
+  Grafana does not keep changes saved in its UI; the files are the source.
+- **Retention:** `--storage.tsdb.retention.time` in `docker-compose.yml` (Prometheus), `block_retention` in `tempo.yaml`, `retention_period` in `loki.yaml`.
+- **Privacy:** question texts, prompts and LLM answers are not recorded (the LLM telemetry runs without sensitive data). Logs can contain usernames and client IPs; they are deleted after 7 days.
+- **CI:** [`deploy/observability/validate.sh`](deploy/observability/validate.sh) checks every config with the service's own validator. It also starts Grafana to check that the dashboards and data sources provision.
+
 ## CI/CD (GitHub Actions + Coolify)
 
 | Workflow | Runs on | Does |
@@ -103,7 +133,7 @@ Deployments run one at a time in merge order. A failed test or deployment shows 
    Rulesets on private repositories need GitHub Pro, Team or Enterprise.
 2. **Coolify resource.** Create a *Docker Compose* resource from this repository, branch `main`, with the compose file `/deploy/docker-compose.yml`.
    - Fill in the environment variables Coolify lists (see `deploy/.env.example`). Set `HTTP_BIND=127.0.0.1`, so the port does not bypass Coolify's proxy.
-   - Assign your domain to the `frontend` service on port 8080. Coolify's proxy then provides HTTPS.
+   - Assign your domain to the `frontend` service on port 8080, and a subdomain to the `grafana` service on port 3000. Coolify's proxy then provides HTTPS for both. Set `GRAFANA_BIND=127.0.0.1` too.
    - **Turn off the resource's automatic deployment on push.** GitHub Actions deploys after the tests pass.
 3. **Coolify API token.** In *Keys & Tokens → API tokens*, create a token with the *deploy* permission.
 4. **GitHub environment.** Go to *Settings → Environments → New environment* and name it `production`. Add:
