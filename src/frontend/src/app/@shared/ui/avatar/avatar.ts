@@ -8,11 +8,14 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.revealed]': 'revealed()',
+    '[class.thinking]': 'thinking() && !revealed()',
   },
 })
 export class Avatar {
   readonly imageUrl = input<string | null>(null);
   readonly name = input<string | null>(null);
+  /** Pulses the ring while the game works out an answer. */
+  readonly thinking = input(false);
 
   protected readonly revealed = computed(() => !!this.imageUrl());
 }

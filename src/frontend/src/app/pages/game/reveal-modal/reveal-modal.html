@@ -1,6 +1,20 @@
 <app-modal [open]="open() && !!solution()" labelledBy="reveal-name" (closed)="close()">
   @if (solution(); as person) {
     <div class="reveal">
+      @if (open()) {
+        <div class="burst" aria-hidden="true">
+          @for (piece of confetti; track $index) {
+            <span
+              class="piece"
+              [class.wide]="piece.wide"
+              [style.--angle.deg]="piece.angle"
+              [style.--distance.px]="piece.distance"
+              [style.--delay.ms]="piece.delay"
+              [style.background]="piece.color"
+            ></span>
+          }
+        </div>
+      }
       <img class="photo" [src]="person.imageUrl" [alt]="person.name" />
 
       <div class="details">

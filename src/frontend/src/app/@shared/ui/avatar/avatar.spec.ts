@@ -2,7 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { Avatar } from './avatar';
 
 describe('Avatar', () => {
-  function render(inputs: { imageUrl?: string | null; name?: string | null } = {}) {
+  function render(
+    inputs: { imageUrl?: string | null; name?: string | null; thinking?: boolean } = {},
+  ) {
     const fixture = TestBed.createComponent(Avatar);
     for (const [key, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(key, value);
@@ -27,5 +29,12 @@ describe('Avatar', () => {
     expect(img?.getAttribute('alt')).toBe('Marie Curie');
     expect(element.querySelector('.mystery')).toBeNull();
     expect(element.classList).toContain('revealed');
+  });
+
+  it('pulses while thinking, but not once revealed', () => {
+    expect(render({ thinking: true }).classList).toContain('thinking');
+    expect(render({ thinking: true, imageUrl: '/api/game/today/image' }).classList).not.toContain(
+      'thinking',
+    );
   });
 });

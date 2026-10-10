@@ -41,7 +41,7 @@ Secondary CTA (Sign up) uses inverted `#ededee` bg / `#111214` text; ghost butto
 
 ## Typography
 - **Geist** (400/500/600): all UI. **Geist Mono** (400/500): counts, ranks, labels, placeholders.
-- Scale: wordmark 18/600 · modal name 28 (mobile) / 36 (desktop) /600, -0.02 to -0.03em · stat numbers 28–30/600 · percentile 40–48/600 · body/list 15 · labels 13–14 · meta 11–12.
+- Scale: wordmark 18/600 (the "?" in accent) · game headline 26 (mobile) / 32 (desktop) /600 · modal name 28 (mobile) / 36 (desktop) /600, -0.02 to -0.03em · stat numbers 28–30/600 · percentile 40–48/600 · body/list 15 · labels 13–14 · meta 11–12.
 - Section eyebrow ("CORRECT"): Geist Mono 11/500, letter-spacing .14em, accent.
 
 ## Spacing, radius, elevation
@@ -52,13 +52,24 @@ Secondary CTA (Sign up) uses inverted `#ededee` bg / `#111214` text; ghost butto
 - Elevation: frames/modals `0 30px 80px rgba(0,0,0,.5–.6)`. Avatar ring: `0 0 0 8–10px #141518` (accent tint when solved).
 
 ## Components
-- **Avatar**: 160px (mobile) / 190px (desktop) circle, `surface` fill, 1px border, "?" at weight 300. Revealed: face photo + accent border + accent ring.
+- **Avatar**: 160px (mobile) / 190px (desktop) circle, `surface` fill, 1px border, a faint head-and-shoulders silhouette behind the "?" at weight 300. While an answer is pending the ring pulses in `accent-tint`. Revealed: face photo + accent border + accent ring. A soft accent radial glow sits behind the avatar on the game page.
 - **Question input**: 48px field + accent "Ask" button; Enter submits.
-- **History row**: question left, answer badge right. Two badge styles: tinted **pill** (default) or **dot + label**.
+- **Progress meter**: under the input, mono "Question N of M" and "K left" over a 4px track (`surface-active` track, `bar-neutral` fill); the fill and "left" turn accent at 5 or fewer left.
+- **Starter questions**: before the first question, pill chips ("Are they a woman?", …) above the rules card; a tap asks the question.
+- **Next-person countdown**: mono eyebrow "NEXT PERSON IN" + mono 28/500 `hh:mm:ss` to the next UTC midnight. Shown in the solved state and in the "Out of questions" card.
+- **History row**: mono question number, question, answer badge right. The newest row has an accent number. Two badge styles: tinted **pill** (default) or **dot + label**.
 - **Segmented control**: `surface` track, 3px inset, active segment `#26282c`.
 - **Stat card**: `surface`, 14px radius, big number + muted label.
 - **Distribution**: horizontal bars (mobile) / vertical bars (desktop); the most common bucket in accent.
 - **Leaderboard**: mono rank, name, mono score; the current user's row is accent-tinted.
+
+## Motion
+Motion marks the moments that matter and stays short. All of it is off under `prefers-reduced-motion`.
+- New history row: slides in (260ms); its badge pops (420ms overshoot).
+- Pending answer: avatar ring pulses (1.4s loop).
+- Reveal: the avatar photo goes from blurred and grey to sharp (1.1s) with an accent ring pulse; in the reveal modal, a one-shot confetti burst in accent / yes / no / text colors from behind the photo, then the name and stats rise in.
+- Stats: distribution bars grow in on load (700ms).
+- Phones vibrate briefly when an answer arrives, with a longer pattern for the correct guess.
 
 ## Behavior
 - Answers are only Yes / No / Don't know; a wrong name guess returns No.

@@ -31,14 +31,22 @@
 
 .row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 12px;
   padding: var(--space-row) 0;
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
+.number {
+  flex: 0 0 2ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  color: var(--color-text-faint);
+  text-align: right;
+}
+
 .text {
+  flex: 1;
   min-width: 0;
   font-size: var(--text-body);
   overflow-wrap: anywhere;
@@ -47,6 +55,46 @@
 
 .pending .text {
   color: var(--color-text-muted);
+}
+
+/* The newest answer slides in and its badge pops, so the eye lands on it. */
+.pending,
+.latest {
+  animation: slide-in 260ms ease-out;
+}
+
+.latest app-answer-badge {
+  animation: pop 420ms cubic-bezier(0.3, 1.6, 0.5, 1) 80ms both;
+}
+
+.latest .number {
+  color: var(--color-accent);
+}
+
+.correct .text {
+  font-weight: 600;
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pending,
+  .latest,
+  .latest app-answer-badge {
+    animation: none;
+  }
 }
 
 .empty {

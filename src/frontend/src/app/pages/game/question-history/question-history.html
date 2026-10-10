@@ -12,12 +12,18 @@
     <ol class="list" aria-live="polite">
       @if (pendingQuestion(); as pending) {
         <li class="row pending">
+          <span class="number" aria-hidden="true">{{ questions().length + 1 }}</span>
           <span class="text">{{ pending }}</span>
           <app-answer-badge />
         </li>
       }
-      @for (question of questions(); track question.number) {
-        <li class="row" [class.correct]="question.answer === 'Correct'">
+      @for (question of questions(); track question.number; let first = $first) {
+        <li
+          class="row"
+          [class.latest]="first && !pendingQuestion()"
+          [class.correct]="question.answer === 'Correct'"
+        >
+          <span class="number" aria-hidden="true">{{ question.number }}</span>
           <span class="text">{{ question.text }}</span>
           <app-answer-badge [answer]="question.answer" />
         </li>

@@ -5,6 +5,22 @@ import { SolvedSummary } from '../data/game.store';
 import { GameState } from '../data/game.models';
 import { ShareResult, buildShareText, shareText } from '../data/share';
 
+const CONFETTI_COLORS = [
+  'var(--color-accent)',
+  'var(--color-yes)',
+  'var(--color-no)',
+  'var(--color-text)',
+];
+
+/** One burst of confetti pieces, spread evenly around the circle with a little variation. */
+export const CONFETTI = Array.from({ length: 28 }, (_, i) => ({
+  angle: (i * 360) / 28 + ((i * 37) % 11) - 5,
+  distance: 110 + ((i * 53) % 90),
+  delay: (i % 5) * 30,
+  color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+  wide: i % 3 === 0,
+}));
+
 /** Celebration shown after the correct guess: the face, the name and the day's numbers. */
 @Component({
   selector: 'app-reveal-modal',
@@ -25,6 +41,7 @@ export class RevealModal {
 
   protected readonly solution = computed(() => this.game().solution);
   protected readonly questionCount = computed(() => this.game().questions.length);
+  protected readonly confetti = CONFETTI;
   protected readonly shareResult = signal<ShareResult | null>(null);
 
   protected async share(): Promise<void> {

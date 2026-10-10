@@ -89,6 +89,38 @@ describe('GamePage', () => {
     http.expectOne('/api/game/today/questions');
   });
 
+  it('asks a starter question with one tap', async () => {
+    const { fixture, element } = await render();
+
+    const chip = element.querySelector<HTMLButtonElement>('app-starter-questions .chip')!;
+    chip.click();
+    await fixture.whenStable();
+
+    expect(rows(element)).toEqual([[chip.textContent?.trim(), 'Waiting for the answer']]);
+    expect(element.querySelector('app-avatar')?.classList).toContain('thinking');
+    expect(http.expectOne('/api/game/today/questions').request.body).toEqual({
+      text: chip.textContent?.trim(),
+    });
+  });
+
+  it('shows how many questions are used and left', async () => {
+    const { element } = await render(gameState([['Is she alive?', 'No']]));
+
+    expect(element.querySelector('app-progress-meter .used')?.textContent?.trim()).toBe(
+      'Question 2 of 100',
+    );
+    expect(element.querySelector('app-progress-meter .left')?.textContent?.trim()).toBe('99 left');
+    expect(element.querySelector('app-starter-questions')).toBeNull();
+  });
+
+  it('ends the day with a countdown once the questions run out', async () => {
+    const { element } = await render(gameState([['Is she alive?', 'No']], { questionsLeft: 0 }));
+
+    expect(element.querySelector('app-question-input')).toBeNull();
+    expect(element.querySelector('.ended-title')?.textContent?.trim()).toBe('Out of questions');
+    expect(element.querySelector('.ended [role="timer"]')?.textContent).toMatch(/^\d\d:\d\d:\d\d$/);
+  });
+
   it('reopens the rules from the "How to play" link once the game is under way', async () => {
     const { fixture, element } = await render(gameState([['Is she alive?', 'No']]));
     const dialog = element.querySelector('dialog')!;
