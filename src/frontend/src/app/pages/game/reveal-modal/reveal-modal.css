@@ -205,6 +205,22 @@ app-modal {
   cursor: pointer;
 }
 
+.support {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--hit-target);
+  margin: -8px 0 -10px;
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+  text-decoration: none;
+}
+
+.support:hover {
+  color: var(--color-text);
+}
+
 .feedback {
   margin: -4px 0 0;
   min-height: 1em;
@@ -279,6 +295,10 @@ app-modal {
 
   .actions {
     margin-top: auto;
+  }
+
+  .support {
+    align-self: flex-start;
   }
 
   .share,

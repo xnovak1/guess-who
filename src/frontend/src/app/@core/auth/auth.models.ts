@@ -4,6 +4,8 @@ export interface User {
   readonly id: string;
   readonly username: string;
   readonly roles: readonly string[];
+  /** Has donated; shown as a supporter badge. */
+  readonly isSupporter: boolean;
 }
 
 export interface Session {

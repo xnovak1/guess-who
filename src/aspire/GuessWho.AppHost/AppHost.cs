@@ -69,6 +69,28 @@ if (!string.IsNullOrEmpty(builder.Configuration["Parameters:knowledge-summarizer
         "Catalog__Summarizer__ApiKey", builder.AddParameter("knowledge-summarizer-api-key", secret: true));
 }
 
+// Donations: the backend's development settings use the fake payment provider. For Stripe (test mode), set in
+// the AppHost user-secrets Billing:Provider=Stripe and the keys as Parameters:stripe-secret-key and
+// Parameters:stripe-webhook-secret (from `stripe listen --forward-to localhost:5180/api/billing/webhooks/stripe`).
+foreach (var setting in builder.Configuration.GetSection("Billing").GetChildren())
+{
+    if (setting.Value is not null)
+    {
+        backend.WithEnvironment($"Billing__{setting.Key}", setting.Value);
+    }
+}
+
+if (!string.IsNullOrEmpty(builder.Configuration["Parameters:stripe-secret-key"]))
+{
+    backend.WithEnvironment("Billing__Stripe__SecretKey", builder.AddParameter("stripe-secret-key", secret: true));
+}
+
+if (!string.IsNullOrEmpty(builder.Configuration["Parameters:stripe-webhook-secret"]))
+{
+    backend.WithEnvironment(
+        "Billing__Stripe__WebhookSecret", builder.AddParameter("stripe-webhook-secret", secret: true));
+}
+
 // Angular dev server. It is the only resource meant to be reached from outside; it proxies /api to the backend.
 builder.AddJavaScriptApp("frontend", "../../frontend", "start")
     .WithReference(backend)

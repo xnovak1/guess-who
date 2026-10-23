@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using GuessWho.Billing.Infrastructure;
 using GuessWho.Catalog.Infrastructure;
 using GuessWho.Game.Infrastructure;
 using GuessWho.Identity.Infrastructure;
@@ -33,19 +34,22 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.Admin, policy => policy.RequireRole(Roles.Admin));
 
 // Per client IP budgets per minute: questions may call a paid LLM API (RateLimiting:QuestionsPerMinute),
-// and sign-in attempts are capped against password guessing (RateLimiting:AuthAttemptsPerMinute).
+// sign-in attempts are capped against password guessing (RateLimiting:AuthAttemptsPerMinute), and starting a
+// donation calls the payment provider (RateLimiting:DonationsPerMinute).
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy(RateLimitPolicies.GameQuestions, context => PerIpPerMinute(context, "RateLimiting:QuestionsPerMinute", 30));
     options.AddPolicy(RateLimitPolicies.Auth, context => PerIpPerMinute(context, "RateLimiting:AuthAttemptsPerMinute", 10));
+    options.AddPolicy(RateLimitPolicies.Donations, context => PerIpPerMinute(context, "RateLimiting:DonationsPerMinute", 10));
 });
 
 builder.Services
     .AddCatalogModule(builder.Configuration)
     .AddGameModule(builder.Configuration)
     .AddIdentityModule(builder.Configuration)
-    .AddStatisticsModule(builder.Configuration);
+    .AddStatisticsModule(builder.Configuration)
+    .AddBillingModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -66,6 +70,7 @@ app.MapCatalogEndpoints();
 app.MapGameEndpoints();
 app.MapIdentityEndpoints();
 app.MapStatisticsEndpoints();
+app.MapBillingEndpoints();
 
 app.Run();
 

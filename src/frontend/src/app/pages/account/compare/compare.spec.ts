@@ -41,8 +41,24 @@ describe('Compare', () => {
     expect(element.querySelector('.gap')).not.toBeNull();
   });
 
+  it('marks supporters with a badge', () => {
+    const { element } = render(comparison());
+
+    const badged = [...element.querySelectorAll('.row')]
+      .filter((r) => r.querySelector('app-supporter-badge'))
+      .map((r) => r.querySelector('.name')?.textContent?.trim());
+    expect(badged).toEqual(['@marta_k']);
+  });
+
   it('highlights you inside the leaderboard without repeating your row', () => {
-    const you = { rank: 1, username: 'jane_doe', score: 2.5, solvedDays: 2, isYou: true };
+    const you = {
+      rank: 1,
+      username: 'jane_doe',
+      score: 2.5,
+      solvedDays: 2,
+      isYou: true,
+      isSupporter: false,
+    };
     const { element } = render(comparison({ leaderboard: [you], you }), 'Week');
 
     expect(rows(element)).toEqual([['1', 'You', '2.5', true]]);

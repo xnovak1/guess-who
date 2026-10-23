@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../aspire/GuessWho.ServiceDefaults/GuessWho.ServiceDefaults.csproj" />
+    <ProjectReference Include="../../Modules/Billing/GuessWho.Billing.Infrastructure/GuessWho.Billing.Infrastructure.csproj" />
     <ProjectReference Include="../../Modules/Catalog/GuessWho.Catalog.Infrastructure/GuessWho.Catalog.Infrastructure.csproj" />
     <ProjectReference Include="../../Shared/GuessWho.SharedKernel.Infrastructure/GuessWho.SharedKernel.Infrastructure.csproj" />
     <ProjectReference Include="../../Modules/Game/GuessWho.Game.Infrastructure/GuessWho.Game.Infrastructure.csproj" />

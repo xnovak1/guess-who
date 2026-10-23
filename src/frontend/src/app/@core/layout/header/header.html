@@ -13,6 +13,9 @@
           (click)="toggleMenu($event)"
         >
           {{ '@' + user.username }}
+          @if (user.isSupporter) {
+            <app-supporter-badge />
+          }
         </button>
         @if (menuOpen()) {
           <div id="account-menu" class="menu" role="menu">

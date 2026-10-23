@@ -14,7 +14,7 @@ src/
   backend/                 .NET 10 modular monolith
     Host/GuessWho.Api      composition root (ASP.NET minimal APIs)
     Shared/                SharedKernel (Result, Error, Entity, IClock)
-    Modules/<Module>/      Catalog, Game, Identity, Statistics
+    Modules/<Module>/      Billing, Catalog, Game, Identity, Statistics
                            each split into Domain / Application / Infrastructure / Contracts
     tests/                 unit, architecture, integration and (opt-in) performance tests
   aspire/                  .NET Aspire AppHost + ServiceDefaults (local development)
@@ -254,6 +254,50 @@ If summarizing fails, the article is still stored and the import result carries 
 
 - A streak counts consecutive solved days; today stays open until it is over. The percentile compares you with every player who solved in the period, anonymous players included. The leaderboard lists registered players only, with shared ranks for equal scores.
 - In the app, signed-in players reach these pages from the account menu (`/account/stats`), alongside Profile and Change password.
+
+## Donations (Billing)
+
+Players can make a one-time donation in euros: 1 €, 3 €, 5 € or their own amount from 1 € to 100 €. The reveal dialog links to the donate page (`/support`). Anyone can donate. A donation made while signed in earns a **supporter badge**, a heart shown next to the username in the header and on the leaderboard.
+
+**Test mode only.** This is an experiment: the Stripe provider refuses live keys at startup, so no real money can move.
+
+- **Flow:**
+  1. The donate page starts a donation.
+  2. The backend creates a hosted checkout at the payment provider and returns its URL, and the browser goes there.
+  3. After paying, the provider sends the donor back to `/support/thanks?donation=<id>`.
+  4. That page asks the backend until the payment is confirmed.
+
+  The return URL proves nothing on its own, so a donation counts as paid only when the provider says so: by webhook, or when the backend asks the provider while the thank-you page polls. No card details reach the app, and the Content-Security-Policy needs no changes, because the payment page is the provider's own site.
+- **Swappable provider:** the Billing module only knows the `IPaymentProvider` interface (create an idempotent checkout, look up its outcome, verify and read a webhook). Implementations live in `GuessWho.Billing.Infrastructure/Providers`, and `Billing:Provider` picks one:
+
+  | `Billing:Provider` | What happens |
+  |---|---|
+  | `None` (default) | Donations are off; the link is hidden |
+  | `Fake` (development) | No payment page: every donation counts as paid at once |
+  | `Stripe` | [Stripe Checkout](https://docs.stripe.com/payments/checkout) in test mode; needs `Billing:Stripe:SecretKey` (`sk_test_…`) and, for webhooks, `Billing:Stripe:WebhookSecret` (`whsec_…`) |
+
+- **No double payments:**
+  - The browser creates an idempotency key (a UUID) once per donation attempt and sends it in the `Idempotency-Key` header. A double click, a retried request or the back button reuses it. Another amount, or an attempt that has ended, gets a new one.
+  - A unique key on (player, idempotency key) in `billing.donations` turns concurrent repeats into one donation.
+  - The backend passes its own key per donation to the provider (Stripe's `Idempotency-Key`), so the provider also returns the same checkout instead of creating a second one.
+  - Webhooks may arrive more than once and out of order: a paid donation stays paid.
+- **Endpoints** under `/api/billing`:
+
+  | Method & path | Purpose |
+  |---|---|
+  | `GET /options` | Whether donations are on, the provider, the presets and limits |
+  | `POST /donations` | Start a donation (`{ "amountMinor": 300 }` plus the `Idempotency-Key` header); returns the donation and the checkout URL. Rate limited per IP: `RateLimiting:DonationsPerMinute` (10) |
+  | `GET /donations/{id}` | The player's own donation; while pending, asks the provider for news |
+  | `POST /webhooks/{provider}` | Called by the provider. Exempt from the antiforgery check (`DisableAntiforgery()`); the provider's signature authenticates it |
+
+- **Try Stripe locally:**
+  1. Create a free Stripe account; it starts in test mode.
+  2. Under Aspire, set the AppHost user-secrets: `Billing:Provider=Stripe`, `Parameters:stripe-secret-key=sk_test_…`.
+  3. Forward webhooks with the [Stripe CLI](https://docs.stripe.com/stripe-cli): `stripe listen --forward-to localhost:5180/api/billing/webhooks/stripe`. It prints the signing secret; set it as `Parameters:stripe-webhook-secret`.
+  4. Pay with the test card `4242 4242 4242 4242` (any future date, any CVC). `4000 0000 0000 0002` is declined, and `4000 0025 0000 3155` asks for 3-D Secure.
+
+  Without the CLI it still works: the thank-you page asks Stripe directly.
+- **Deployment:** set `DONATIONS_PROVIDER`, `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `deploy/.env`. In the Stripe dashboard, add a webhook endpoint `https://<your domain>/api/billing/webhooks/stripe` for the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`.
 
 ## Admin dashboard
 

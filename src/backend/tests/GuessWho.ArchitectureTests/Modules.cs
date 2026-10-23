@@ -5,7 +5,7 @@ namespace GuessWho.ArchitectureTests;
 /// <summary>Catalog of the backend modules and their layer assemblies.</summary>
 internal static class Modules
 {
-    public static readonly string[] Names = ["Catalog", "Game", "Identity", "Statistics"];
+    public static readonly string[] Names = ["Billing", "Catalog", "Game", "Identity", "Statistics"];
 
     public static readonly string[] Layers = ["Domain", "Application", "Infrastructure", "Contracts"];
 

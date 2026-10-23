@@ -8,4 +8,7 @@ public static class RateLimitPolicies
 
     /// <summary>Sign-in and registration attempts, against password guessing.</summary>
     public const string Auth = "auth";
+
+    /// <summary>Starting donations, each of which calls the payment provider's API.</summary>
+    public const string Donations = "donations";
 }

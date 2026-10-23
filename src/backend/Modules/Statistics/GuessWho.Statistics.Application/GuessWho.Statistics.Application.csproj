@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="../GuessWho.Statistics.Domain/GuessWho.Statistics.Domain.csproj" />
     <ProjectReference Include="../GuessWho.Statistics.Contracts/GuessWho.Statistics.Contracts.csproj" />
+    <ProjectReference Include="../../Billing/GuessWho.Billing.Contracts/GuessWho.Billing.Contracts.csproj" />
     <ProjectReference Include="../../Catalog/GuessWho.Catalog.Contracts/GuessWho.Catalog.Contracts.csproj" />
     <ProjectReference Include="../../Identity/GuessWho.Identity.Contracts/GuessWho.Identity.Contracts.csproj" />
   </ItemGroup>

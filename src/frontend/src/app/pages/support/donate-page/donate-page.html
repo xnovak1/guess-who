@@ -1,0 +1,111 @@
+<div class="page">
+  <header class="intro">
+    <span class="eyebrow">SUPPORT</span>
+    <h1 class="title">Support Guess Who</h1>
+    <p class="lead">
+      Guess Who is free and has no ads. If you enjoy the daily puzzle, a small one-time donation
+      helps pay for the servers and the AI that answers your questions.
+    </p>
+  </header>
+
+  @if (cancelled()) {
+    <p class="notice" role="status">Payment cancelled. Nothing was charged.</p>
+  }
+
+  @if (billing.options(); as options) {
+    @if (options.enabled) {
+      <form class="form" novalidate (submit)="donate($event)">
+        <fieldset class="amounts">
+          <legend class="legend">Amount</legend>
+          <div class="choices" role="radiogroup" aria-label="Amount">
+            @for (preset of options.presetsMinor; track preset) {
+              <button
+                class="choice"
+                type="button"
+                role="radio"
+                [attr.aria-checked]="choice() === preset"
+                [class.active]="choice() === preset"
+                (click)="choose(preset)"
+              >
+                {{ formatAmount(preset, options.currency) }}
+              </button>
+            }
+            <button
+              class="choice"
+              type="button"
+              role="radio"
+              [attr.aria-checked]="choice() === 'custom'"
+              [class.active]="choice() === 'custom'"
+              (click)="choose('custom')"
+            >
+              Other
+            </button>
+          </div>
+        </fieldset>
+
+        @if (choice() === 'custom') {
+          <label class="field">
+            Your amount
+            <span class="input-wrap">
+              <span class="currency" aria-hidden="true">€</span>
+              <input
+                name="amount"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                [placeholder]="options.minMinor / 100 + '–' + options.maxMinor / 100"
+                [attr.aria-invalid]="!!amountProblem()"
+                [value]="customEuros()"
+                (input)="typeCustom($event)"
+              />
+            </span>
+          </label>
+          @if (amountProblem(); as problem) {
+            <p class="error" role="alert">{{ problem }}</p>
+          }
+        }
+
+        @if (error(); as message) {
+          <p class="error" role="alert">{{ message }}</p>
+        }
+
+        <button class="submit" type="submit" [disabled]="!canDonate()" [attr.aria-busy]="pending()">
+          @if (pending()) {
+            Opening the payment page…
+          } @else if (amountMinor(); as amount) {
+            Donate {{ formatAmount(amount, options.currency) }}
+          } @else {
+            Donate
+          }
+        </button>
+
+        <div class="badge-note">
+          <app-supporter-badge />
+          @if (auth.user(); as user) {
+            <span>A supporter badge will appear next to {{ '@' + user.username }}.</span>
+          } @else {
+            <span>
+              <button class="link" type="button" (click)="auth.openDialog('login')">Log in</button>
+              before donating to get a supporter badge next to your name.
+            </span>
+          }
+        </div>
+
+        <p class="fineprint">
+          @if (options.provider === 'stripe') {
+            Payments are handled by Stripe in <strong>test mode</strong>: no real money is charged.
+            Pay with the test card 4242 4242 4242 4242, any future date and any CVC.
+          } @else {
+            <strong>Demo mode</strong>: there is no payment page and no money is charged; the
+            donation is recorded straight away.
+          }
+        </p>
+      </form>
+    } @else {
+      <p class="empty">Donations aren't available right now. Thanks for thinking of it!</p>
+      <a class="back" routerLink="/">Back to the game</a>
+    }
+  } @else {
+    <p class="empty" aria-busy="true">Loading…</p>
+  }
+</div>

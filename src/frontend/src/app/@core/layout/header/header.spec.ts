@@ -19,7 +19,9 @@ describe('Header', () => {
 
   afterEach(() => http.verify());
 
-  async function render(user: { id: string; username: string; roles: string[] } | null) {
+  async function render(
+    user: { id: string; username: string; roles: string[]; isSupporter?: boolean } | null,
+  ) {
     const loading = auth.loadSession();
     http.expectOne('/api/auth/me').flush({ user });
     await loading;
@@ -43,6 +45,7 @@ describe('Header', () => {
 
     const button = element.querySelector<HTMLButtonElement>('.pill')!;
     expect(button.textContent?.trim()).toBe('@jane_doe');
+    expect(button.querySelector('app-supporter-badge')).toBeNull();
     expect(element.querySelector('[role="menu"]')).toBeNull();
 
     button.click();
@@ -83,5 +86,17 @@ describe('Header', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('a[href="/admin"]')).toBeNull();
+  });
+
+  it('shows a supporter badge next to donors', async () => {
+    const { element } = await render({
+      id: '1',
+      username: 'jane_doe',
+      roles: ['User'],
+      isSupporter: true,
+    });
+
+    const badge = element.querySelector('.pill app-supporter-badge');
+    expect(badge?.getAttribute('aria-label')).toBe('Supporter');
   });
 });

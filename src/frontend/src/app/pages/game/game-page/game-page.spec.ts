@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthStore } from '@core/auth/auth.store';
+import { BillingStore } from '@core/billing/billing.store';
 import { gameState } from '../data/game.testing';
 import { GamePage } from './game-page';
 
@@ -37,6 +38,23 @@ describe('GamePage', () => {
     element
       .querySelector('app-question-input form')!
       .dispatchEvent(new Event('submit', { cancelable: true }));
+  }
+
+  /** The reveal asks whether donations are on, to show its "support" link. */
+  async function answerDonationOptions(
+    fixture: { whenStable(): Promise<unknown> },
+    enabled = false,
+  ) {
+    http.expectOne('/api/billing/options').flush({
+      enabled,
+      provider: 'fake',
+      currency: 'eur',
+      presetsMinor: [100, 300, 500],
+      minMinor: 100,
+      maxMinor: 10000,
+    });
+    await TestBed.inject(BillingStore).loadOptions();
+    await fixture.whenStable();
   }
 
   function rows(element: HTMLElement) {
@@ -185,9 +203,12 @@ describe('GamePage', () => {
     http.expectOne('/api/game/today/questions').flush({ question: state.questions[0], state });
     await fixture.whenStable();
 
+    await answerDonationOptions(fixture, true);
+
     const dialog = element.querySelector('app-reveal-modal dialog') as HTMLDialogElement;
     expect(dialog.open).toBe(true);
     expect(dialog.querySelector('.name')?.textContent?.trim()).toBe('Marie Curie');
+    expect(dialog.querySelector('a.support')?.getAttribute('href')).toBe('/support');
     expect(dialog.querySelector('.photo')?.getAttribute('src')).toBe('/api/game/today/image');
     expect(dialog.querySelector('.stat')?.textContent).toContain('2');
 
@@ -226,7 +247,9 @@ describe('GamePage', () => {
     auth.closeDialog();
     element.querySelector<HTMLButtonElement>('.text-link')!.click();
     await fixture.whenStable();
+    await answerDonationOptions(fixture);
     const dialog = element.querySelector('app-reveal-modal dialog') as HTMLDialogElement;
+    expect(dialog.querySelector('a.support')).toBeNull();
     dialog.querySelector<HTMLButtonElement>('.ghost')!.click();
     await fixture.whenStable();
 
@@ -254,6 +277,7 @@ describe('GamePage', () => {
 
     element.querySelector<HTMLButtonElement>('.text-link')!.click();
     await fixture.whenStable();
+    await answerDonationOptions(fixture);
     const stats = [...element.querySelectorAll('app-reveal-modal .stat')].map((s) => [
       s.querySelector('.value')?.textContent?.trim(),
       s.querySelector('.label')?.textContent?.trim(),

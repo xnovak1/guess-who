@@ -27,14 +27,19 @@ public static class ApiAntiforgery
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         });
 
-    /// <summary>Rejects state-changing API requests without a valid token. Place after authentication.</summary>
+    /// <summary>
+    /// Rejects state-changing API requests without a valid token. Place after authentication. Endpoints marked
+    /// with <c>DisableAntiforgery()</c> are exempt: callers that are not the SPA (e.g. payment webhooks, which
+    /// prove their origin with a signature instead) cannot hold a token.
+    /// </summary>
     public static IApplicationBuilder UseApiAntiforgery(this IApplicationBuilder app) =>
         app.Use(async (context, next) =>
         {
             if (context.Request.Path.StartsWithSegments(ApiPrefix, StringComparison.OrdinalIgnoreCase)
                 && !HttpMethods.IsGet(context.Request.Method)
                 && !HttpMethods.IsHead(context.Request.Method)
-                && !HttpMethods.IsOptions(context.Request.Method))
+                && !HttpMethods.IsOptions(context.Request.Method)
+                && context.GetEndpoint()?.Metadata.GetMetadata<IAntiforgeryMetadata>() is not { RequiresValidation: false })
             {
                 var antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>();
                 if (!await antiforgery.IsRequestValidAsync(context))

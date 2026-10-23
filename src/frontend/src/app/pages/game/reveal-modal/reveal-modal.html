@@ -52,6 +52,12 @@
             <button class="ghost" type="button" (click)="signUp.emit()">Sign up</button>
           }
         </div>
+        @if (billing.enabled()) {
+          <a class="support" routerLink="/support" (click)="close()">
+            <app-supporter-badge />
+            Enjoyed it? Support Guess Who
+          </a>
+        }
         <p class="feedback" role="status">
           @switch (shareResult()) {
             @case ('copied') {

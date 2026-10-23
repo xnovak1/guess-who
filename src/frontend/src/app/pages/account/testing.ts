@@ -28,11 +28,18 @@ export function comparison(overrides: Partial<Comparison> = {}): Comparison {
     fasterThan: 78,
     playerCount: 500,
     leaderboard: [
-      { rank: 1, username: 'quickwit', score: 3, solvedDays: 1, isYou: false },
-      { rank: 2, username: 'marta_k', score: 4, solvedDays: 1, isYou: false },
-      { rank: 2, username: 'lucky7', score: 4, solvedDays: 1, isYou: false },
+      { rank: 1, username: 'quickwit', score: 3, solvedDays: 1, isYou: false, isSupporter: false },
+      { rank: 2, username: 'marta_k', score: 4, solvedDays: 1, isYou: false, isSupporter: true },
+      { rank: 2, username: 'lucky7', score: 4, solvedDays: 1, isYou: false, isSupporter: false },
     ],
-    you: { rank: 412, username: 'jane_doe', score: 9, solvedDays: 1, isYou: true },
+    you: {
+      rank: 412,
+      username: 'jane_doe',
+      score: 9,
+      solvedDays: 1,
+      isYou: true,
+      isSupporter: false,
+    },
     ...overrides,
   };
 }

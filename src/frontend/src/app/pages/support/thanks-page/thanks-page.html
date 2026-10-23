@@ -1,0 +1,67 @@
+<div class="page" aria-live="polite">
+  @switch (view()) {
+    @case ('paid') {
+      <div class="hero">
+        <span class="heart"><app-supporter-badge /></span>
+        <span class="eyebrow">DONATION RECEIVED</span>
+        <h1 class="title">Thank you!</h1>
+        <p class="lead">
+          Your donation of <strong>{{ amount() }}</strong> keeps Guess Who running. It means a lot.
+        </p>
+      </div>
+      @if (current()?.earnsBadge) {
+        <p class="note">
+          <app-supporter-badge />
+          @if (auth.user(); as user) {
+            <span>Your supporter badge now shows next to {{ '@' + user.username }}.</span>
+          } @else {
+            <span>Your supporter badge now shows next to your name.</span>
+          }
+        </p>
+      } @else {
+        <p class="note muted">
+          You donated without logging in, so there's no supporter badge this time. Log in before
+          your next donation to get one.
+        </p>
+      }
+      <a class="primary" routerLink="/">Back to the game</a>
+    }
+    @case ('failed') {
+      <div class="hero">
+        <span class="eyebrow">PAYMENT NOT COMPLETED</span>
+        <h1 class="title">The payment didn't go through</h1>
+        <p class="lead">Nothing was charged. You can try again with the same or another amount.</p>
+      </div>
+      <a class="primary" routerLink="/support">Try again</a>
+      <a class="secondary" routerLink="/">Back to the game</a>
+    }
+    @case ('missing') {
+      <div class="hero">
+        <h1 class="title">Donation not found</h1>
+        <p class="lead">
+          We couldn't find this donation. If you were charged, the payment will still be recorded
+          once the payment provider confirms it.
+        </p>
+      </div>
+      <a class="primary" routerLink="/">Back to the game</a>
+    }
+    @case ('slow') {
+      <div class="hero">
+        <span class="eyebrow">STILL CONFIRMING</span>
+        <h1 class="title">Almost there</h1>
+        <p class="lead">
+          The payment provider hasn't confirmed your {{ amount() }} donation yet. You can leave this
+          page; it will be recorded as soon as the confirmation arrives.
+        </p>
+      </div>
+      <a class="primary" routerLink="/">Back to the game</a>
+    }
+    @default {
+      <div class="hero" aria-busy="true">
+        <span class="spinner" aria-hidden="true"></span>
+        <h1 class="title">Confirming your payment…</h1>
+        <p class="lead">This usually takes a few seconds.</p>
+      </div>
+    }
+  }
+</div>

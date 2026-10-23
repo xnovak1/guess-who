@@ -1,3 +1,4 @@
+using GuessWho.Billing.Contracts;
 using GuessWho.Identity.Contracts;
 using GuessWho.SharedKernel;
 using GuessWho.Statistics.Domain;
@@ -6,7 +7,8 @@ namespace GuessWho.Statistics.Application;
 
 /// <summary>A row of the leaderboard.</summary>
 /// <param name="Score">Average questions on solved days in the period (for today: the questions it took).</param>
-public sealed record LeaderboardEntry(int Rank, string Username, double Score, int SolvedDays, bool IsYou);
+/// <param name="IsSupporter">Whether the player has donated (shown as a supporter badge).</param>
+public sealed record LeaderboardEntry(int Rank, string Username, double Score, int SolvedDays, bool IsYou, bool IsSupporter);
 
 /// <param name="FasterThan">Percentage of all players (anonymous ones too) who needed more questions.</param>
 /// <param name="PlayerCount">Players who solved at least one day in the period.</param>
@@ -19,7 +21,8 @@ public sealed record Comparison(
     IReadOnlyList<LeaderboardEntry> Leaderboard,
     LeaderboardEntry? You);
 
-public sealed class StatisticsService(IPlayerResultStore store, IUserDirectory users, IClock clock)
+public sealed class StatisticsService(
+    IPlayerResultStore store, IUserDirectory users, ISupporterDirectory supporters, IClock clock)
 {
     public const int LeaderboardSize = 10;
 
@@ -38,20 +41,24 @@ public sealed class StatisticsService(IPlayerResultStore store, IUserDirectory u
         // The leaderboard lists registered players only; anonymous ids have no username.
         var usernames = await users.GetUsernamesAsync(scores.Select(s => s.PlayerId).ToList(), cancellationToken);
         var registered = scores.Where(s => usernames.ContainsKey(s.PlayerId)).ToList();
+        var top = registered.Take(LeaderboardSize).ToList();
+        var mine = registered.FirstOrDefault(s => s.PlayerId == playerId);
+        var supporting = await supporters.GetSupportersAsync(
+            top.Append(mine).OfType<PlayerScore>().Select(s => s.PlayerId).ToHashSet(), cancellationToken);
 
         LeaderboardEntry Entry(PlayerScore score) => new(
             Ranking.RankOf(score, registered),
             usernames[score.PlayerId],
             score.Score,
             score.SolvedDays,
-            score.PlayerId == playerId);
+            score.PlayerId == playerId,
+            supporting.Contains(score.PlayerId));
 
-        var mine = registered.FirstOrDefault(s => s.PlayerId == playerId);
         return new Comparison(
             period,
             Ranking.FasterThan(playerId, scores),
             scores.Count,
-            registered.Take(LeaderboardSize).Select(Entry).ToList(),
+            top.Select(Entry).ToList(),
             mine is null ? null : Entry(mine));
     }
 }

@@ -12,6 +12,12 @@
     <Project Path="src/backend/Shared/GuessWho.SharedKernel/GuessWho.SharedKernel.csproj" />
   </Folder>
   <Folder Name="/Modules/" />
+  <Folder Name="/Modules/Billing/">
+    <Project Path="src/backend/Modules/Billing/GuessWho.Billing.Application/GuessWho.Billing.Application.csproj" />
+    <Project Path="src/backend/Modules/Billing/GuessWho.Billing.Contracts/GuessWho.Billing.Contracts.csproj" />
+    <Project Path="src/backend/Modules/Billing/GuessWho.Billing.Domain/GuessWho.Billing.Domain.csproj" />
+    <Project Path="src/backend/Modules/Billing/GuessWho.Billing.Infrastructure/GuessWho.Billing.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/Modules/Catalog/">
     <Project Path="src/backend/Modules/Catalog/GuessWho.Catalog.Application/GuessWho.Catalog.Application.csproj" />
     <Project Path="src/backend/Modules/Catalog/GuessWho.Catalog.Contracts/GuessWho.Catalog.Contracts.csproj" />
@@ -40,6 +46,7 @@
     <Project Path="src/backend/tests/GuessWho.IntegrationTests/GuessWho.IntegrationTests.csproj" />
     <Project Path="src/backend/tests/GuessWho.PerformanceTests/GuessWho.PerformanceTests.csproj" />
     <Project Path="src/backend/tests/GuessWho.SharedKernel.UnitTests/GuessWho.SharedKernel.UnitTests.csproj" />
+    <Project Path="src/backend/tests/Modules/GuessWho.Billing.UnitTests/GuessWho.Billing.UnitTests.csproj" />
     <Project Path="src/backend/tests/Modules/GuessWho.Catalog.UnitTests/GuessWho.Catalog.UnitTests.csproj" />
     <Project Path="src/backend/tests/Modules/GuessWho.Game.UnitTests/GuessWho.Game.UnitTests.csproj" />
     <Project Path="src/backend/tests/Modules/GuessWho.Identity.UnitTests/GuessWho.Identity.UnitTests.csproj" />

@@ -1,3 +1,4 @@
+using GuessWho.Billing.Application;
 using GuessWho.Catalog.Application.Abstractions;
 using GuessWho.Game.Application;
 using Microsoft.AspNetCore.Authentication;
@@ -15,8 +16,8 @@ using Testcontainers.PostgreSql;
 namespace GuessWho.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Hosts the API against real PostgreSQL 18 and MinIO containers. External services (Wikipedia)
-/// and the knowledge summarizer are replaced by stubs, and a header-driven test scheme stands in for sign-in.
+/// Hosts the API against real PostgreSQL 18 and MinIO containers. External services (Wikipedia, the payment
+/// provider) and the knowledge summarizer are replaced by stubs, and a header-driven test scheme stands in for sign-in.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
@@ -34,6 +35,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public StubAnswerEngine AnswerEngine { get; } = new();
 
     public StubKnowledgeSummarizer Summarizer { get; } = new();
+
+    public StubPaymentProvider Payments { get; } = new();
 
     public async ValueTask InitializeAsync()
     {
@@ -89,6 +92,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Catalog:Summarizer:BackfillOnStartup", "false");
         builder.UseSetting("RateLimiting:QuestionsPerMinute", "1000");
         builder.UseSetting("RateLimiting:AuthAttemptsPerMinute", "1000");
+        builder.UseSetting("RateLimiting:DonationsPerMinute", "1000");
         builder.UseSetting("Identity:Admin:Username", AdminUsername);
         builder.UseSetting("Identity:Admin:Password", AdminPassword);
 
@@ -100,6 +104,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.AddSingleton<IKnowledgeSummarizer>(Summarizer);
             services.RemoveAll<IAnswerEngine>();
             services.AddSingleton<IAnswerEngine>(AnswerEngine);
+            services.RemoveAll<IPaymentProvider>();
+            services.AddSingleton<IPaymentProvider>(Payments);
 
             // Requests with the test header use the test scheme; all others the real sign-in cookie.
             services.AddAuthentication(options => options.DefaultScheme = TestOrCookieScheme)

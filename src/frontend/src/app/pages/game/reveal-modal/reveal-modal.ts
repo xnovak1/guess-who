@@ -1,5 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { BillingStore } from '@core/billing/billing.store';
+import { SupporterBadge } from '@shared/ui/supporter-badge/supporter-badge';
 import { Modal } from '@shared/ui/modal/modal';
 import { SolvedSummary } from '../data/game.store';
 import { GameState } from '../data/game.models';
@@ -24,7 +35,7 @@ export const CONFETTI = Array.from({ length: 28 }, (_, i) => ({
 /** Celebration shown after the correct guess: the face, the name and the day's numbers. */
 @Component({
   selector: 'app-reveal-modal',
-  imports: [Modal, RouterLink],
+  imports: [Modal, RouterLink, SupporterBadge],
   templateUrl: './reveal-modal.html',
   styleUrl: './reveal-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +54,16 @@ export class RevealModal {
   protected readonly questionCount = computed(() => this.game().questions.length);
   protected readonly confetti = CONFETTI;
   protected readonly shareResult = signal<ShareResult | null>(null);
+  /** The "support the game" link shows only when donations are switched on. */
+  protected readonly billing = inject(BillingStore);
+
+  constructor() {
+    effect(() => {
+      if (this.open()) {
+        void this.billing.loadOptions();
+      }
+    });
+  }
 
   protected async share(): Promise<void> {
     const text = buildShareText(this.game(), location.origin);

@@ -191,5 +191,5 @@ public sealed class StatisticsApiTests(ApiFactory factory) : IAsyncLifetime
 
     private sealed record ComparisonDto(string Period, int? FasterThan, int PlayerCount, List<EntryDto> Leaderboard, EntryDto? You);
 
-    private sealed record EntryDto(int Rank, string Username, double Score, int SolvedDays, bool IsYou);
+    private sealed record EntryDto(int Rank, string Username, double Score, int SolvedDays, bool IsYou, bool IsSupporter);
 }

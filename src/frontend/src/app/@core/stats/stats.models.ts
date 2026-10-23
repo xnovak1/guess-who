@@ -38,6 +38,8 @@ export interface LeaderboardEntry {
   readonly score: number;
   readonly solvedDays: number;
   readonly isYou: boolean;
+  /** Has donated; shown as a supporter badge. */
+  readonly isSupporter: boolean;
 }
 
 export interface Comparison {

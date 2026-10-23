@@ -45,6 +45,18 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'support',
+    title: 'Support Guess Who',
+    loadComponent: () =>
+      import('./pages/support/donate-page/donate-page').then((m) => m.DonatePage),
+  },
+  {
+    path: 'support/thanks',
+    title: 'Thank you · Guess Who',
+    loadComponent: () =>
+      import('./pages/support/thanks-page/thanks-page').then((m) => m.ThanksPage),
+  },
+  {
     // canMatch: the admin code is downloaded only after the guard lets an admin through.
     path: 'admin',
     canMatch: [adminGuard],

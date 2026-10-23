@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Comparison, ComparisonPeriod, LeaderboardEntry } from '@core/stats/stats.models';
+import { SupporterBadge } from '@shared/ui/supporter-badge/supporter-badge';
 
 const PERIODS: readonly { value: ComparisonPeriod; label: string; phrase: string }[] = [
   { value: 'Today', label: 'Today', phrase: 'today' },
@@ -10,6 +11,7 @@ const PERIODS: readonly { value: ComparisonPeriod; label: string; phrase: string
 /** Period chips, the "faster than" percentile and the leaderboard (1h). */
 @Component({
   selector: 'app-compare',
+  imports: [SupporterBadge],
   templateUrl: './compare.html',
   styleUrl: './compare.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

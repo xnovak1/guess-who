@@ -65,8 +65,13 @@ services:
       Catalog__Summarizer__TimeoutSeconds: ${KNOWLEDGE_SUMMARIZER_TIMEOUT_SECONDS:-300}
       Catalog__Summarizer__TemplatePath: ${KNOWLEDGE_SUMMARIZER_TEMPLATE_PATH:-}
       Catalog__Summarizer__BackfillOnStartup: ${KNOWLEDGE_SUMMARIZER_BACKFILL:-true}
+      Billing__Provider: ${DONATIONS_PROVIDER:-None}
+      Billing__PublicUrl: ${DONATIONS_PUBLIC_URL:-}
+      Billing__Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
+      Billing__Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
       RateLimiting__QuestionsPerMinute: ${QUESTIONS_PER_MINUTE:-30}
       RateLimiting__AuthAttemptsPerMinute: ${AUTH_ATTEMPTS_PER_MINUTE:-10}
+      RateLimiting__DonationsPerMinute: ${DONATIONS_PER_MINUTE:-10}
       # Metrics, traces and logs go to the collector (see deploy/observability).
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
       OTEL_SERVICE_NAME: guesswho-backend

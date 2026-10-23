@@ -1,3 +1,4 @@
+using GuessWho.Billing.Contracts;
 using GuessWho.Identity.Contracts;
 using GuessWho.SharedKernel;
 using GuessWho.Statistics.Application;
@@ -14,7 +15,9 @@ public class StatisticsServiceTests
 
     private readonly IPlayerResultStore _store = Substitute.For<IPlayerResultStore>();
     private readonly IUserDirectory _users = Substitute.For<IUserDirectory>();
+    private readonly ISupporterDirectory _supporters = Substitute.For<ISupporterDirectory>();
     private readonly Dictionary<Guid, string> _usernames = [];
+    private readonly HashSet<Guid> _supporterIds = [];
 
     public StatisticsServiceTests()
     {
@@ -22,11 +25,13 @@ public class StatisticsServiceTests
             .Returns(call => (IReadOnlyDictionary<Guid, string>)call.Arg<IReadOnlyCollection<Guid>>()
                 .Where(_usernames.ContainsKey)
                 .ToDictionary(id => id, id => _usernames[id]));
+        _supporters.GetSupportersAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(call => (IReadOnlySet<Guid>)call.Arg<IReadOnlyCollection<Guid>>().Where(_supporterIds.Contains).ToHashSet());
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private StatisticsService Service => new(_store, _users, new SystemClock(new FakeTimeProvider(Now)));
+    private StatisticsService Service => new(_store, _users, _supporters, new SystemClock(new FakeTimeProvider(Now)));
 
     private Guid Registered(string username)
     {
@@ -86,8 +91,22 @@ public class StatisticsServiceTests
 
         comparison.Leaderboard.Count.ShouldBe(StatisticsService.LeaderboardSize);
         comparison.Leaderboard.ShouldNotContain(e => e.IsYou);
-        comparison.You.ShouldBe(new LeaderboardEntry(13, "me", 50, 1, true));
+        comparison.You.ShouldBe(new LeaderboardEntry(13, "me", 50, 1, true, false));
         comparison.FasterThan.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Compare_MarksSupporters()
+    {
+        var me = Registered("me");
+        var donor = Registered("donor");
+        _supporterIds.Add(donor);
+        SolvedToday((me, 5), (donor, 3));
+
+        var comparison = await Service.CompareAsync(me, ComparisonPeriod.Today, Ct);
+
+        comparison.Leaderboard.Select(e => (e.Username, e.IsSupporter)).ShouldBe([("donor", true), ("me", false)]);
+        comparison.You!.IsSupporter.ShouldBeFalse();
     }
 
     [Fact]

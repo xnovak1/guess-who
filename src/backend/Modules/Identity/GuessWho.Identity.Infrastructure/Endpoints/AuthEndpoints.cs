@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using GuessWho.Billing.Contracts;
 using GuessWho.Game.Contracts;
 using GuessWho.Identity.Application;
 using GuessWho.Identity.Infrastructure.Persistence;
@@ -37,10 +38,11 @@ internal static class AuthEndpoints
     }
 
     /// <summary>The signed-in user, if any. Also hands out the antiforgery token the SPA needs.</summary>
-    private static Ok<SessionResponse> GetSession(HttpContext http)
+    private static async Task<Ok<SessionResponse>> GetSession(
+        HttpContext http, ISupporterDirectory supporters, CancellationToken cancellationToken)
     {
         http.IssueAntiforgeryToken();
-        return TypedResults.Ok(new SessionResponse(UserResponse.From(http.User)));
+        return TypedResults.Ok(await SessionResponse.ForAsync(http.User, supporters, cancellationToken));
     }
 
     private static async Task<Results<Ok<SessionResponse>, ProblemHttpResult>> Register(
@@ -49,6 +51,7 @@ internal static class AuthEndpoints
         UserManager<User> users,
         SignInManager<User> signIn,
         IGameApi game,
+        ISupporterDirectory supporters,
         TimeProvider time,
         CancellationToken cancellationToken)
     {
@@ -82,7 +85,7 @@ internal static class AuthEndpoints
             return ToError(role).ToProblem();
         }
 
-        return TypedResults.Ok(await CompleteSignInAsync(http, user, signIn, game, cancellationToken));
+        return TypedResults.Ok(await CompleteSignInAsync(http, user, signIn, game, supporters, cancellationToken));
     }
 
     private static async Task<Results<Ok<SessionResponse>, ProblemHttpResult>> Login(
@@ -91,6 +94,7 @@ internal static class AuthEndpoints
         UserManager<User> users,
         SignInManager<User> signIn,
         IGameApi game,
+        ISupporterDirectory supporters,
         CancellationToken cancellationToken)
     {
         var username = CredentialRules.ValidateUsername(request.Username);
@@ -111,7 +115,7 @@ internal static class AuthEndpoints
             return IdentityErrors.InvalidCredentials.ToProblem();
         }
 
-        return TypedResults.Ok(await CompleteSignInAsync(http, user, signIn, game, cancellationToken));
+        return TypedResults.Ok(await CompleteSignInAsync(http, user, signIn, game, supporters, cancellationToken));
     }
 
     private static async Task<NoContent> Logout(HttpContext http, SignInManager<User> signIn)
@@ -152,7 +156,12 @@ internal static class AuthEndpoints
     }
 
     private static async Task<SessionResponse> CompleteSignInAsync(
-        HttpContext http, User user, SignInManager<User> signIn, IGameApi game, CancellationToken cancellationToken)
+        HttpContext http,
+        User user,
+        SignInManager<User> signIn,
+        IGameApi game,
+        ISupporterDirectory supporters,
+        CancellationToken cancellationToken)
     {
         await signIn.SignInAsync(user, isPersistent: true);
         http.User = await signIn.CreateUserPrincipalAsync(user);
@@ -167,7 +176,7 @@ internal static class AuthEndpoints
 
         // Antiforgery tokens are bound to the user, so the anonymous one no longer validates.
         http.IssueAntiforgeryToken();
-        return new SessionResponse(UserResponse.From(http.User));
+        return await SessionResponse.ForAsync(http.User, supporters, cancellationToken);
     }
 
     private static Error ToError(IdentityResult result)
@@ -196,17 +205,25 @@ internal static class AuthEndpoints
     internal sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
     /// <param name="User">The signed-in user; <c>null</c> for anonymous visitors.</param>
-    internal sealed record SessionResponse(UserResponse? User);
-
-    internal sealed record UserResponse(Guid Id, string Username, IReadOnlyList<string> Roles)
+    internal sealed record SessionResponse(UserResponse? User)
     {
-        public static UserResponse? From(ClaimsPrincipal principal) =>
-            principal.Identity?.IsAuthenticated == true
-            && Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
-                ? new UserResponse(
-                    id,
-                    principal.Identity.Name ?? string.Empty,
-                    principal.FindAll(ClaimTypes.Role).Select(c => c.Value).Order(StringComparer.Ordinal).ToList())
-                : null;
+        public static async Task<SessionResponse> ForAsync(
+            ClaimsPrincipal principal, ISupporterDirectory supporters, CancellationToken cancellationToken)
+        {
+            if (principal.Identity?.IsAuthenticated != true
+                || !Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+            {
+                return new SessionResponse(User: null);
+            }
+
+            return new SessionResponse(new UserResponse(
+                id,
+                principal.Identity.Name ?? string.Empty,
+                principal.FindAll(ClaimTypes.Role).Select(c => c.Value).Order(StringComparer.Ordinal).ToList(),
+                await supporters.IsSupporterAsync(id, cancellationToken)));
+        }
     }
+
+    /// <param name="IsSupporter">Whether the user has donated (shown as a supporter badge).</param>
+    internal sealed record UserResponse(Guid Id, string Username, IReadOnlyList<string> Roles, bool IsSupporter);
 }
