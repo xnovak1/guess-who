@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using GuessWho.Catalog.Application.Abstractions;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.Catalog.Domain.Puzzles;
@@ -80,6 +81,12 @@ internal sealed class InMemoryObjectStore : IObjectStore
 
     public List<string> Deleted { get; } = [];
 
+    /// <summary>Keys read, in order, to tell cache hits from storage reads.</summary>
+    public ConcurrentQueue<string> Reads { get; } = new();
+
+    /// <summary>When set, reads wait for it, to hold a read in flight.</summary>
+    public TaskCompletionSource? ReadGate { get; set; }
+
     public async Task PutAsync(string key, Stream content, string contentType, CancellationToken cancellationToken)
     {
         using var buffer = new MemoryStream();
@@ -87,10 +94,18 @@ internal sealed class InMemoryObjectStore : IObjectStore
         Objects[key] = (buffer.ToArray(), contentType);
     }
 
-    public Task<StoredObject?> GetAsync(string key, CancellationToken cancellationToken) =>
-        Task.FromResult(Objects.TryGetValue(key, out var value)
+    public async Task<StoredObject?> GetAsync(string key, CancellationToken cancellationToken)
+    {
+        Reads.Enqueue(key);
+        if (ReadGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken);
+        }
+
+        return Objects.TryGetValue(key, out var value)
             ? new StoredObject(new MemoryStream(value.Content), value.ContentType)
-            : null);
+            : null;
+    }
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {
