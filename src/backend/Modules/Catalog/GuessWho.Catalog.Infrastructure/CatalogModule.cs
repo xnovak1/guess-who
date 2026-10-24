@@ -12,6 +12,7 @@ using GuessWho.SharedKernel.AI;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -44,6 +45,13 @@ public static class CatalogModule
         services.AddOptions<CatalogSeedOptions>().BindConfiguration(CatalogSeedOptions.SectionName);
         services.AddOptions<WikipediaOptions>().BindConfiguration(WikipediaOptions.SectionName);
         services.AddCatalogApplication();
+
+        // The daily cache of what players read (CatalogCache). In memory only; an IDistributedCache registered in
+        // the host (e.g. Redis) becomes its shared second level without code changes. There a photo is stored
+        // as base64 JSON, so the payload limit must leave room for the largest allowed photo.
+        services.AddHybridCache();
+        services.AddOptions<HybridCacheOptions>().Configure<IOptions<CatalogOptions>>((cache, catalog) =>
+            cache.MaximumPayloadBytes = Math.Max(cache.MaximumPayloadBytes, catalog.Value.MaxImageBytes * 2));
 
         // Persistence. The connection string is resolved lazily so hosts and tests can supply it late.
         services.AddDbContext<CatalogDbContext>((provider, options) => ConfigureDbContext(

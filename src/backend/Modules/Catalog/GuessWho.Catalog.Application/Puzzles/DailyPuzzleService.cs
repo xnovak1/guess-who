@@ -1,4 +1,5 @@
 using GuessWho.Catalog.Application.Abstractions;
+using GuessWho.Catalog.Application.Caching;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.Catalog.Domain.Puzzles;
 using GuessWho.SharedKernel;
@@ -12,6 +13,7 @@ public sealed class DailyPuzzleService(
     IPersonRepository persons,
     IDailyPuzzleRepository puzzles,
     ICatalogUnitOfWork unitOfWork,
+    CatalogCache cache,
     IClock clock)
 {
     /// <summary>
@@ -93,6 +95,7 @@ public sealed class DailyPuzzleService(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cache.InvalidatePuzzleAsync(date, cancellationToken);
         return Result.Success();
     }
 

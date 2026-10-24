@@ -7,6 +7,7 @@ using GuessWho.SharedKernel;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -50,22 +51,14 @@ public static class GameModule
                 .AsBuilder()
                 .UseOpenTelemetry(provider.GetService<ILoggerFactory>(), AnswerEngineTelemetrySource)
                 .Build(provider));
-        services.AddSingleton<IAnswerEngine>(provider =>
-            provider.GetRequiredService<IOptions<AnswerEngineOptions>>().Value.Provider switch
-            {
-                AnswerEngineProvider.Fake => new FakeAnswerEngine(),
-                AnswerEngineProvider.Jev => new JevAnswerEngine(
-                    // Its own client: the engine applies its own timeout, and a retrying handler would multiply it.
-                    new HttpClient { Timeout = Timeout.InfiniteTimeSpan },
-                    provider.GetRequiredService<IOptions<AnswerEngineOptions>>(),
-                    provider.GetRequiredService<IClock>(),
-                    provider.GetRequiredService<ILogger<JevAnswerEngine>>()),
-                _ => new LlmAnswerEngine(
-                    provider.GetRequiredService<IChatClient>(),
-                    provider.GetRequiredService<IOptions<AnswerEngineOptions>>(),
-                    provider.GetRequiredService<IClock>(),
-                    provider.GetRequiredService<ILogger<LlmAnswerEngine>>()),
-            });
+
+        // Every answer goes through the shared answer cache. In memory only; an IDistributedCache registered in the
+        // host (e.g. Redis) becomes its shared second level without code changes.
+        services.AddHybridCache();
+        services.AddSingleton<IAnswerEngine>(provider => new CachingAnswerEngine(
+            CreateAnswerEngine(provider),
+            provider.GetRequiredService<HybridCache>(),
+            provider.GetRequiredService<IClock>()));
 
         services.AddHostedService<GameInitializer>();
 
@@ -78,6 +71,23 @@ public static class GameModule
 
         return endpoints;
     }
+
+    private static IAnswerEngine CreateAnswerEngine(IServiceProvider provider) =>
+        provider.GetRequiredService<IOptions<AnswerEngineOptions>>().Value.Provider switch
+        {
+            AnswerEngineProvider.Fake => new FakeAnswerEngine(),
+            AnswerEngineProvider.Jev => new JevAnswerEngine(
+                // Its own client: the engine applies its own timeout, and a retrying handler would multiply it.
+                new HttpClient { Timeout = Timeout.InfiniteTimeSpan },
+                provider.GetRequiredService<IOptions<AnswerEngineOptions>>(),
+                provider.GetRequiredService<IClock>(),
+                provider.GetRequiredService<ILogger<JevAnswerEngine>>()),
+            _ => new LlmAnswerEngine(
+                provider.GetRequiredService<IChatClient>(),
+                provider.GetRequiredService<IOptions<AnswerEngineOptions>>(),
+                provider.GetRequiredService<IClock>(),
+                provider.GetRequiredService<ILogger<LlmAnswerEngine>>()),
+        };
 
     internal static void ConfigureDbContext(DbContextOptionsBuilder options, string connectionString) =>
         options

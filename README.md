@@ -146,7 +146,7 @@ Deployments run one at a time in merge order. A failed test or deployment shows 
 
 - Players ask yes/no questions at `POST /api/game/today/questions`. The current state is at `GET /api/game/today`; the photo at `GET /api/game/today/image` is served only after the player has guessed the person.
 - Anonymous players are identified by a random HttpOnly cookie (`gw_pid`); signed-in users play as themselves.
-- Every question goes to the answer engine, name guesses included, grounded in the person's knowledge summary (a compact JSON fact sheet made from the Wikipedia article, see [Knowledge summaries](#knowledge-summaries)). The engine answers *Correct* when the player names the person (full name, alias or surname alone, as a bare name or in phrases like "Is it …?", tolerating case, diacritics and small typos) and *No* when they name someone else. The answer then passes deterministic checks:
+- Every question goes to the answer engine (through the [answer cache](#caching)), name guesses included, grounded in the person's knowledge summary (a compact JSON fact sheet made from the Wikipedia article, see [Knowledge summaries](#knowledge-summaries)). The engine answers *Correct* when the player names the person (full name, alias or surname alone, as a bare name or in phrases like "Is it …?", tolerating case, diacritics and small typos) and *No* when they name someone else. The answer then passes deterministic checks:
   - output that is not exactly yes/no/dont_know/correct becomes *I don't know*;
   - output that mentions the person's name is discarded (*I don't know*);
   - engine errors and timeouts become *I don't know*.
@@ -224,6 +224,15 @@ Whole Wikipedia articles can exceed 50k tokens, and the answer engine reads the 
 The template is [`Summaries/person-summary-template.json`](src/backend/Modules/Catalog/GuessWho.Catalog.Infrastructure/Summaries/person-summary-template.json) in `Catalog.Infrastructure`. Its keys are the fields every summary has; its values tell the model what to put there. Edit it freely (it must stay a JSON object), then call `POST /persons/{id}/knowledge/summarize` to redo existing summaries. In Docker, mount your own file and point `KNOWLEDGE_SUMMARIZER_TEMPLATE_PATH` at it to change the template without rebuilding.
 
 If summarizing fails, the article is still stored and the import result carries `summaryError`. The person keeps any previous summary; a person without one is not playable until a refresh, `summarize` call or the next startup succeeds. Summarizer calls are traced under `GuessWho.Catalog.KnowledgeSummarizer`. For local development, use the AppHost's user-secrets as for the answer engine: `Catalog:Summarizer:Provider`, `Catalog:Summarizer:Model` and `Parameters:knowledge-summarizer-api-key`.
+
+## Caching
+
+Everyone plays the same person each day, so the backend caches what every player reads, using [`HybridCache`](https://learn.microsoft.com/aspnet/core/performance/caching/hybrid). Entries live until the UTC day ends (plus 5 minutes for requests from just before midnight).
+
+- **Catalog** (`CatalogCache`): the day's puzzle (person id, name, aliases), the knowledge summary and the photo. Without the cache, every question would read the database and S3. Missing data is never cached. Every admin change invalidates the person's entries and the cached puzzles, and scheduling a day invalidates that day. This covers renaming, activating, re-importing, re-summarizing, a new photo and deleting. Re-summarizing keeps the summary's S3 key, so invalidation can't rely on keys.
+- **Answers** (`CachingAnswerEngine`): one engine call per distinct question per day. Players asking the same question at the same moment wait for the same call. The key is a hash of the day, the person's name, the knowledge summary and the question, ignoring letter case, spacing and closing punctuation. A new summary or a new day therefore never gets an old answer. Failed calls (timeouts, provider errors) are not kept.
+
+The cache is in memory only. To share it between several backend instances, register an `IDistributedCache` in the host, e.g. Redis with `builder.Services.AddStackExchangeRedisCache(...)`. HybridCache then uses it as a second level with no other code changes. Each instance keeps catalog entries in its own memory for at most 5 minutes (`CatalogCache.LocalExpiration`), which bounds how long an instance can miss another instance's invalidation.
 
 ## Accounts (Identity)
 

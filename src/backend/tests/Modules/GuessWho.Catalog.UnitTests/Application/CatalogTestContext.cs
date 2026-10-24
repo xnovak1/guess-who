@@ -1,9 +1,12 @@
 using GuessWho.Catalog.Application;
 using GuessWho.Catalog.Application.Abstractions;
+using GuessWho.Catalog.Application.Caching;
 using GuessWho.Catalog.Application.Persons;
 using GuessWho.Catalog.Application.Puzzles;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.SharedKernel;
+using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -26,6 +29,7 @@ internal sealed class CatalogTestContext
         Summarizer = Substitute.For<IKnowledgeSummarizer>();
         Summarizer.SummarizeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => Result.Success(SummaryOf(call.ArgAt<string>(1))));
+        Cache = new CatalogCache(CreateHybridCache(), Clock);
     }
 
     public FakeTimeProvider Time { get; }
@@ -49,19 +53,22 @@ internal sealed class CatalogTestContext
 
     public CatalogOptions Options { get; } = new();
 
+    /// <summary>One cache for all services of a test, like the app's singleton.</summary>
+    public CatalogCache Cache { get; }
+
     public PersonKnowledgeImporter Importer => new(
-        Persons, UnitOfWork, Storage, Wikipedia, Summarizer, Clock, Microsoft.Extensions.Options.Options.Create(Options),
+        Persons, UnitOfWork, Storage, Wikipedia, Summarizer, Cache, Clock, Microsoft.Extensions.Options.Options.Create(Options),
         NullLogger<PersonKnowledgeImporter>.Instance);
 
     public PersonCommands PersonCommands => new(
-        Persons, Puzzles, UnitOfWork, Storage, Importer, Microsoft.Extensions.Options.Options.Create(Options),
+        Persons, Puzzles, UnitOfWork, Storage, Importer, Cache, Microsoft.Extensions.Options.Options.Create(Options),
         NullLogger<PersonCommands>.Instance);
 
     public PersonQueries PersonQueries => new(Persons, Storage);
 
-    public DailyPuzzleService PuzzleService => new(Persons, Puzzles, UnitOfWork, Clock);
+    public DailyPuzzleService PuzzleService => new(Persons, Puzzles, UnitOfWork, Cache, Clock);
 
-    public CatalogApi Api => new(Persons, Puzzles, PuzzleService, Storage);
+    public CatalogApi Api => new(Persons, Puzzles, PuzzleService, Storage, Cache);
 
     public Person AddPerson(string name = "Marie Curie", bool playable = true, params string[] aliases)
     {
@@ -80,6 +87,14 @@ internal sealed class CatalogTestContext
 
         Persons.Add(person);
         return person;
+    }
+
+    /// <summary>The in-memory HybridCache the app registers.</summary>
+    public static HybridCache CreateHybridCache()
+    {
+        var services = new ServiceCollection();
+        services.AddHybridCache();
+        return services.BuildServiceProvider().GetRequiredService<HybridCache>();
     }
 
     public static string SummaryOf(string text) => $$"""{"summary":{{System.Text.Json.JsonSerializer.Serialize(text)}}}""";

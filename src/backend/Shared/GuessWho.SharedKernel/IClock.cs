@@ -14,3 +14,15 @@ public sealed class SystemClock(TimeProvider timeProvider) : IClock
 
     public DateOnly Today => DateOnly.FromDateTime(UtcNow.UtcDateTime);
 }
+
+public static class ClockExtensions
+{
+    /// <summary>Time left until the next game day starts (UTC midnight).</summary>
+    public static TimeSpan UntilEndOfDay(this IClock clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+
+        var nextDay = new DateTimeOffset(clock.Today.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        return nextDay - clock.UtcNow;
+    }
+}

@@ -1,5 +1,6 @@
 using System.Text;
 using GuessWho.Catalog.Application.Abstractions;
+using GuessWho.Catalog.Application.Caching;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.SharedKernel;
 using Microsoft.Extensions.Logging;
@@ -17,6 +18,7 @@ public sealed partial class PersonKnowledgeImporter(
     IObjectStore storage,
     IWikipediaClient wikipedia,
     IKnowledgeSummarizer summarizer,
+    CatalogCache cache,
     IClock clock,
     IOptions<CatalogOptions> options,
     ILogger<PersonKnowledgeImporter> logger)
@@ -56,13 +58,13 @@ public sealed partial class PersonKnowledgeImporter(
         var staleKnowledgeKey = person.AttachKnowledge(key, article.Value.RevisionId, text.Length, clock.UtcNow);
         var imageImported = person.Image is null && await TryImportLeadImageAsync(person, cancellationToken);
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await SaveAsync(person, cancellationToken);
         await DeleteAllAsync([staleKnowledgeKey], cancellationToken);
 
         var summary = await SummarizeAsync(person, text, article.Value.RevisionId, cancellationToken);
         if (summary.IsSuccess)
         {
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await SaveAsync(person, cancellationToken);
             await DeleteAllAsync([summary.Value.StaleKey], cancellationToken);
         }
 
@@ -96,7 +98,7 @@ public sealed partial class PersonKnowledgeImporter(
             return summary.Error;
         }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await SaveAsync(person, cancellationToken);
         await DeleteAllAsync([summary.Value.StaleKey], cancellationToken);
 
         return new KnowledgeSummaryResult(person.Knowledge.RevisionId, summary.Value.Length);
@@ -120,6 +122,16 @@ public sealed partial class PersonKnowledgeImporter(
 
         LogSummarized(person.Id, text.Length, summary.Value.Length);
         return (summary.Value.Length, staleKey);
+    }
+
+    /// <summary>
+    /// Saves the person and drops what the game cached of them; a new summary of the same revision keeps its
+    /// object key, so the cache cannot tell by the key.
+    /// </summary>
+    private async Task SaveAsync(Person person, CancellationToken cancellationToken)
+    {
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cache.InvalidatePersonAsync(person.Id, cancellationToken);
     }
 
     private async Task PutTextAsync(string key, string text, string contentType, CancellationToken cancellationToken)

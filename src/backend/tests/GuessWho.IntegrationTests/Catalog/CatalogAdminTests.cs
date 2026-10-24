@@ -260,6 +260,58 @@ public class CatalogAdminTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task ChangesToAPerson_AndTheSchedule_ReachTheGameRightAway_ThoughItIsCached()
+    {
+        var created = await CreatePersonAsync(name: "Cached Person");
+        var id = created.Person.Id;
+        var date = UniqueFutureDate();
+        (await _admin.PutAsJsonAsync($"{Puzzles}/{Iso(date)}", new { personId = id }, Json, Ct)).EnsureSuccessStatusCode();
+
+        (await CatalogAsync(c => c.GetPuzzleAsync(date, Ct)))!.DisplayName.ShouldBe("Cached Person");
+        (await CatalogAsync(c => c.GetPersonKnowledgeAsync(id, Ct)))!.ShouldContain("Cached Person");
+        (await CatalogAsync(c => ReadImageAsync(c, id))).ShouldBe(StubWikipediaClient.LeadImage);
+
+        // Renaming keeps the article, so summarizing again rewrites the summary under the same object key.
+        (await _admin.PutAsJsonAsync(
+            $"{Persons}/{id}", new PersonInput("Renamed Person", ["Alias"], "en", created.Person.WikipediaTitle), Json, Ct))
+            .EnsureSuccessStatusCode();
+        (await _admin.PostAsync(new Uri($"{Persons}/{id}/knowledge/summarize", UriKind.Relative), null, Ct))
+            .EnsureSuccessStatusCode();
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 4, 5, 6];
+        using (var photo = new ByteArrayContent(jpeg))
+        {
+            photo.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+            (await _admin.PutAsync(new Uri($"{Persons}/{id}/image", UriKind.Relative), photo, Ct)).EnsureSuccessStatusCode();
+        }
+
+        (await CatalogAsync(c => c.GetPuzzleAsync(date, Ct)))!.DisplayName.ShouldBe("Renamed Person");
+        (await CatalogAsync(c => c.GetPersonKnowledgeAsync(id, Ct)))!.ShouldContain("Renamed Person");
+        (await CatalogAsync(c => ReadImageAsync(c, id))).ShouldBe(jpeg);
+
+        var other = await CreatePersonAsync(name: "Rescheduled Person");
+        (await _admin.PutAsJsonAsync($"{Puzzles}/{Iso(date)}", new { personId = other.Person.Id }, Json, Ct))
+            .EnsureSuccessStatusCode();
+
+        (await CatalogAsync(c => c.GetPuzzleAsync(date, Ct)))!.PersonId.ShouldBe(other.Person.Id);
+    }
+
+    /// <summary>Calls the catalog in a scope of its own, like a request of the game does.</summary>
+    private async Task<T> CatalogAsync<T>(Func<ICatalogApi, Task<T>> call)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        return await call(scope.ServiceProvider.GetRequiredService<ICatalogApi>());
+    }
+
+    private static async Task<byte[]> ReadImageAsync(ICatalogApi catalog, Guid personId)
+    {
+        await using var image = await catalog.OpenPersonImageAsync(personId, Ct);
+        image.ShouldNotBeNull();
+        using var buffer = new MemoryStream();
+        await image.Content.CopyToAsync(buffer, Ct);
+        return buffer.ToArray();
+    }
+
+    [Fact]
     public async Task SchedulePuzzle_InThePast_IsRejected()
     {
         var created = await CreatePersonAsync();

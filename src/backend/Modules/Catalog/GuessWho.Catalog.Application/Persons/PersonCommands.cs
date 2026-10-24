@@ -1,4 +1,5 @@
 using GuessWho.Catalog.Application.Abstractions;
+using GuessWho.Catalog.Application.Caching;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.SharedKernel;
 using Microsoft.Extensions.Logging;
@@ -13,6 +14,7 @@ public sealed partial class PersonCommands(
     ICatalogUnitOfWork unitOfWork,
     IObjectStore storage,
     PersonKnowledgeImporter importer,
+    CatalogCache cache,
     IOptions<CatalogOptions> options,
     ILogger<PersonCommands> logger)
 {
@@ -102,6 +104,7 @@ public sealed partial class PersonCommands(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cache.InvalidatePersonAsync(person.Id, cancellationToken);
 
         if (update.Value.Count > 0)
         {
@@ -131,6 +134,7 @@ public sealed partial class PersonCommands(
 
         persons.Remove(person);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cache.InvalidatePersonAsync(person.Id, cancellationToken);
 
         foreach (var key in new[] { person.Knowledge?.ObjectKey, person.Summary?.ObjectKey, person.Image?.ObjectKey }.OfType<string>())
         {
@@ -176,6 +180,7 @@ public sealed partial class PersonCommands(
 
         var previousKey = person.AttachImage(new PersonImage(key, ImageTypes.Normalize(contentType)));
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cache.InvalidatePersonAsync(person.Id, cancellationToken);
 
         if (previousKey is not null)
         {
