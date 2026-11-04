@@ -1,0 +1,52 @@
+{
+ "run_id": "guess-who-run-1",
+ "repo": "xnovak1/guess-who",
+ "target": "/home/user/guess-who",
+ "source_ref": {
+  "commit": "ef3f788cf4e968f41007b46e56f90bf6b019f073",
+  "base_main": "b6f95d37ed6b70ab29a446ed2bdc2eff1a82ef21",
+  "dirty": false,
+  "note": "HEAD only adds .claude/skills/security-audit (audit tooling, excluded from scope)"
+ },
+ "profile": "standard",
+ "scope_paths": [
+  "src/",
+  "deploy/",
+  ".github/workflows/",
+  "dotnet-tools.json",
+  "global.json"
+ ],
+ "budget": 32,
+ "execution_policy": "sandboxed-source-and-local-only",
+ "execution_capability": "source-only: no OS-enforced sandbox with read-only mounts and resource limits is configured, the .NET SDK is absent and frontend dependencies are not installed; no target-controlled code is executed",
+ "selected_companions": [
+  "AI-AND-LLM.md",
+  "WEB-PROTOCOL-AND-AUTH.md",
+  "RESOURCE-EXHAUSTION-AND-AVAILABILITY.md",
+  "DATA-ISOLATION-AND-LIFECYCLE.md",
+  "CLOUD-AND-DEPLOYMENT.md",
+  "SUPPLY-CHAIN-AND-RELEASE.md",
+  "CLIENT-SIDE.md"
+ ],
+ "prior_runs": [],
+ "shared_file_owners": {
+  "run-metadata.json": "parent",
+  "architecture.md": "parent",
+  "coverage-ledger.json": "parent",
+  "findings.json": "parent",
+  "REPORT.md": "parent",
+  "FINDINGS-DETAIL.md": "parent",
+  "NEEDS-VALIDATION.md": "parent"
+ },
+ "run_status": "complete",
+ "agents_spent": {
+  "total": 29,
+  "reconnaissance": 4,
+  "hunters_wave1": 7,
+  "hunters_wave2": 1,
+  "post_wave_critics": 2,
+  "final_clean_critic": 1,
+  "phase3_verifiers": 7,
+  "phase5_verifiers": 7
+ }
+}
