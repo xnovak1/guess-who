@@ -42,10 +42,10 @@ jobs:
       - name: Build
         run: dotnet build GuessWho.slnx --configuration Release --no-restore
 
-      # Unit, architecture and integration tests. The integration tests start PostgreSQL 18 and MinIO
-      # with Testcontainers (Docker is available on GitHub's Ubuntu runners). The live LLM tests skip
-      # themselves because no AnswerEngine settings are configured here, and so does the opt-in
-      # answer-engine performance test (Performance__Enabled is not set).
+      # Unit, architecture and integration tests. The integration tests start PostgreSQL 18 (and MinIO for
+      # the S3 import test) with Testcontainers (Docker is available on GitHub's Ubuntu runners). The live
+      # LLM tests skip themselves because no AnswerEngine settings are configured here, and so do the opt-in
+      # performance tests (Performance__Enabled and StorageBenchmark__Enabled are not set).
       - name: Test
         run: dotnet test --solution GuessWho.slnx --configuration Release --no-build
 
@@ -107,11 +107,9 @@ jobs:
       - name: Validate compose files
         env:
           POSTGRES_PASSWORD: ci-only
-          MINIO_ROOT_PASSWORD: ci-only-password
           GRAFANA_ADMIN_PASSWORD: ci-only-password
         run: |
           docker compose -f deploy/docker-compose.yml config --quiet
-          docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local-s3.yml config --quiet
 
       # Collector, Prometheus, Tempo and Loki check their baked-in configuration; Grafana must provision its
       # data sources and dashboards.

@@ -48,9 +48,8 @@ Open the dashboard with the login link the console prints (dashboard at http://l
 | `backend`  | ASP.NET API (`/health`, `/alive`, `/api/...`)           |
 | `postgres` | PostgreSQL 18 (database `guesswho`), persistent volume  |
 | `pgadmin`  | Web UI for the database                                 |
-| `minio`    | S3-compatible storage (Chainguard MinIO image)          |
 
-All containers stop when the AppHost exits. Postgres and MinIO data is kept in the named Docker volumes `guesswho.apphost-*-postgres-data` and `guesswho.apphost-*-minio-data`. To start from a clean slate, delete those volumes with `docker volume rm`.
+All containers stop when the AppHost exits. Postgres data (including the catalog's article texts, summaries and photos) is kept in the named Docker volume `guesswho.apphost-*-postgres-data`. To start from a clean slate, delete it with `docker volume rm`.
 
 Only one AppHost can run at a time: the backend (5180) and dashboard (15180) use fixed ports. If the `backend` resource fails, open its **Console logs** in the dashboard.
 
@@ -66,25 +65,21 @@ The deployment runs three app containers plus five for [observability](#observab
 | `grafana`  | Grafana with the Guess Who dashboards           | `default` (port `GRAFANA_PORT` → 3000) |
 | `otel-collector`, `prometheus`, `tempo`, `loki` | telemetry pipeline and stores | `default`, no published ports |
 
-The backend is reachable only through the frontend's `/api` proxy. It still has outbound internet access for Wikipedia and the LLM provider. The database is on an internal network. Photos and knowledge texts go to an external S3-compatible bucket.
+The backend is reachable only through the frontend's `/api` proxy. It still has outbound internet access for Wikipedia and the LLM provider. The database is on an internal network. It also holds the photos and knowledge texts (see [Catalog storage](#catalog-storage)).
 
 ```bash
-cp deploy/.env.example deploy/.env          # fill in passwords, S3 and the answer engine
+cp deploy/.env.example deploy/.env          # fill in passwords and the answer engine
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
 Then open `http://<host>:8080` (or your `HTTP_PORT`).
 
-- **Configuration:** everything comes from `deploy/.env`; see `deploy/.env.example` for every setting. The compose file maps them to the backend's settings (`S3__*`, `AnswerEngine__*`, `Catalog__Summarizer__*`, `Identity__Admin__*`, …). If S3 settings are missing, the backend stops at startup with a clear message.
+- **Configuration:** everything comes from `deploy/.env`; see `deploy/.env.example` for every setting. The compose file maps them to the backend's settings (`AnswerEngine__*`, `Catalog__Summarizer__*`, `Identity__Admin__*`, …).
 - **First start:** migrations run automatically, the admin account is created (when `ADMIN_PASSWORD` is set), and the bundled famous people are imported from Wikipedia (`SEED_CATALOG`). The import takes a minute or two.
 - **Data:** the volume `db-data` holds the database. `data-protection-keys` holds the keys of the sign-in and antiforgery cookies, so restarts do not sign anyone out.
 - **HTTPS:** nginx speaks plain HTTP. Put a TLS-terminating proxy or load balancer in front; nginx passes its `X-Forwarded-Proto` on, so cookies are marked `Secure`. Client IPs for rate limiting come from `X-Forwarded-For`.
 - **nginx:** sends a strict Content-Security-Policy and other security headers, caches hashed assets for a year and `index.html` never, and serves deep links like `/account/stats`.
-- **Without an external bucket**, e.g. to try it on one machine, add the local MinIO override (set `MINIO_ROOT_PASSWORD` in `deploy/.env`):
-
-  ```bash
-  docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.local-s3.yml up -d --build
-  ```
+- **Upgrading from a version that used S3:** see [Moving existing data from S3](#moving-existing-data-from-s3).
 
 ## Observability (Grafana)
 
@@ -94,7 +89,7 @@ The backend sends its metrics, traces and logs over OTLP to an OpenTelemetry Col
 - **Dashboard:** *Dashboards → Guess Who → Service overview* shows:
   - **HTTP API:** requests, errors and latency per route, rate limiting, sign-ins and registrations.
   - **LLM:** answer-engine and summarizer calls, latency, errors and tokens.
-  - **Dependencies:** PostgreSQL, S3, Wikipedia and the LLM provider.
+  - **Dependencies:** PostgreSQL, Wikipedia and the LLM provider.
   - **Traces and logs:** a service graph, slow or failed requests, and warnings and errors.
   - **Runtime:** .NET CPU, memory, GC and thread pool.
   - **Telemetry pipeline:** the collector's own health.
@@ -185,8 +180,8 @@ To compare models on accuracy, latency and cost, run the opt-in performance test
 
 ## Catalog (famous people)
 
-- Each person links to an English (or other language) Wikipedia article. On create and on refresh, the backend downloads the article through the MediaWiki REST API. It turns the article into plain text: infobox facts first, then the sections, with references, navboxes, media and bibliography removed. The text is stored in S3 as `knowledge/{personId}/{revisionId}.txt`. Right after, the knowledge summarizer turns it into a compact JSON fact sheet, stored as `knowledge/{personId}/{revisionId}.summary.json`. The summary is the only source of truth for answers, and a person is playable only once it exists. People without a photo get the Wikipedia lead image, stored under `images/{personId}/…`.
-- In the admin dashboard's **People** tab, **Add person** takes a pasted Wikipedia link (desktop or mobile, any language edition). The display name defaults to the article title without its disambiguation suffix (`Prince_(musician)` becomes "Prince"). Admins can list other accepted names, and can change them later by clicking a person's name. The same dialog makes a person inactive or deletes them, after a confirmation. Deleting also removes their article text, summary and photo from S3. People who have been scheduled as a daily puzzle cannot be deleted, because the game history refers to them; make them inactive instead. A guess counts as correct when it matches any accepted name, ignoring case. The same article cannot be added twice.
+- Each person links to an English (or other language) Wikipedia article. On create and on refresh, the backend downloads the article through the MediaWiki REST API. It turns the article into plain text: infobox facts first, then the sections, with references, navboxes, media and bibliography removed. The text is stored as `knowledge/{personId}/{revisionId}.txt` (see [Catalog storage](#catalog-storage)). Right after, the knowledge summarizer turns it into a compact JSON fact sheet, stored as `knowledge/{personId}/{revisionId}.summary.json`. The summary is the only source of truth for answers, and a person is playable only once it exists. People without a photo get the Wikipedia lead image, stored under `images/{personId}/…`.
+- In the admin dashboard's **People** tab, **Add person** takes a pasted Wikipedia link (desktop or mobile, any language edition). The display name defaults to the article title without its disambiguation suffix (`Prince_(musician)` becomes "Prince"). Admins can list other accepted names, and can change them later by clicking a person's name. The same dialog makes a person inactive or deletes them, after a confirmation. Deleting also removes their article text, summary and photo. People who have been scheduled as a daily puzzle cannot be deleted, because the game history refers to them; make them inactive instead. A guess counts as correct when it matches any accepted name, ignoring case. The same article cannot be added twice.
 - In Development, the backend seeds the 30 people listed in `Catalog.Infrastructure/Seeding/persons.json` in the background on startup (`Catalog:Seed:Enabled`).
 - Each UTC day has one puzzle. A day without a scheduled person gets one chosen and stored on first access: people never used before come first, then those used longest ago.
 - Admin API (`Admin` role), under `/api/catalog/admin`:
@@ -194,7 +189,7 @@ To compare models on accuracy, latency and cost, run the opt-in performance test
 | Method & path | Purpose |
 |---|---|
 | `GET/POST /persons`, `GET/PUT/DELETE /persons/{id}` | Manage people (name, aliases, Wikipedia language + title, active) |
-| `POST /persons/from-wikipedia` | Add a person from an article link (`wikipediaUrl`, optional `displayName`, `aliases`); stores the article text and lead photo in S3 |
+| `POST /persons/from-wikipedia` | Add a person from an article link (`wikipediaUrl`, optional `displayName`, `aliases`); stores the article text and lead photo |
 | `PUT /persons/{id}/image` | Upload a photo (raw body, `image/jpeg`, `image/png` or `image/webp`) |
 | `GET /persons/{id}/image`, `GET /persons/{id}/knowledge`, `GET /persons/{id}/knowledge/summary` | Inspect stored photo / knowledge text / knowledge summary |
 | `POST /persons/{id}/knowledge/refresh` | Re-import the latest Wikipedia revision and summarize it |
@@ -208,6 +203,31 @@ dotnet ef migrations add <Name> --project src/backend/Modules/Catalog/GuessWho.C
 ```
 
 The backend applies migrations on startup; turn this off with `Database:MigrateOnStartup=false`.
+
+### Catalog storage
+
+Article texts, summaries and photos are stored in PostgreSQL, in `catalog.stored_objects` (about 20 MB for the whole catalog), behind the same `IObjectStore` interface the app used for S3:
+
+| Column | Meaning |
+|---|---|
+| `key` (PK) | `knowledge/{personId}/{revisionId}.txt`, `….summary.json` or `images/{personId}/{id}.{ext}`; `catalog.persons` refers to it in `knowledge_object_key`, `summary_object_key` and `image_object_key` |
+| `person_id` | The person the object belongs to (from the key); deleting the person deletes their objects (`ON DELETE CASCADE`) |
+| `content` | The bytes (`bytea`). PostgreSQL compresses the texts automatically |
+| `content_type`, `size_bytes`, `updated_at` | Metadata |
+
+The objects are read through their own connection pool, separate from EF Core, so storing one never saves other pending changes. Players rarely cause a read: the [catalog cache](#caching) serves the day's summary and photo from memory.
+
+#### Moving existing data from S3
+
+Versions before this one kept these objects in an S3-compatible bucket. To move them once:
+
+1. In `deploy/.env`, set `S3_IMPORT_ENABLED=true` and the old bucket's `S3_SERVICE_URL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_REGION` and `S3_FORCE_PATH_STYLE` (the same values as before), then deploy.
+2. On startup, after the migrations, the backend copies every object a person refers to that the database doesn't have yet, before it serves requests. The log shows `S3 import finished: N objects copied …, M missing in the bucket`.
+3. Set `S3_IMPORT_ENABLED=false`, remove the S3 keys and deploy again. Once the app works without the bucket, delete the bucket.
+
+The import never deletes anything from the bucket, and running it again only copies what is still missing. Locally, the same settings are `Catalog:S3Import:*`.
+
+To compare the latency of the two stores, run the opt-in storage benchmark; see [src/backend/tests/GuessWho.PerformanceTests/README.md](src/backend/tests/GuessWho.PerformanceTests/README.md#storage-latency-benchmark-s3-vs-postgresql).
 
 ### Knowledge summaries
 
@@ -229,7 +249,7 @@ If summarizing fails, the article is still stored and the import result carries 
 
 Everyone plays the same person each day, so the backend caches what every player reads, using [`HybridCache`](https://learn.microsoft.com/aspnet/core/performance/caching/hybrid). Entries live until the UTC day ends (plus 5 minutes for requests from just before midnight).
 
-- **Catalog** (`CatalogCache`): the day's puzzle (person id, name, aliases), the knowledge summary and the photo. Without the cache, every question would read the database and S3. Missing data is never cached. Every admin change invalidates the person's entries and the cached puzzles, and scheduling a day invalidates that day. This covers renaming, activating, re-importing, re-summarizing, a new photo and deleting. Re-summarizing keeps the summary's S3 key, so invalidation can't rely on keys.
+- **Catalog** (`CatalogCache`): the day's puzzle (person id, name, aliases), the knowledge summary and the photo. Without the cache, every question would read the database. Missing data is never cached. Every admin change invalidates the person's entries and the cached puzzles, and scheduling a day invalidates that day. This covers renaming, activating, re-importing, re-summarizing, a new photo and deleting. Re-summarizing keeps the summary's object key, so invalidation can't rely on keys.
 - **Answers** (`CachingAnswerEngine`): one engine call per distinct question per day. Players asking the same question at the same moment wait for the same call. The key is a hash of the day, the person's name, the knowledge summary and the question, ignoring letter case, spacing and closing punctuation. A new summary or a new day therefore never gets an old answer. Failed calls (timeouts, provider errors) are not kept.
 
 The cache is in memory only. To share it between several backend instances, register an `IDistributedCache` in the host, e.g. Redis with `builder.Services.AddStackExchangeRedisCache(...)`. HybridCache then uses it as a second level with no other code changes. Each instance keeps catalog entries in its own memory for at most 5 minutes (`CatalogCache.LocalExpiration`), which bounds how long an instance can miss another instance's invalidation.
@@ -289,7 +309,7 @@ Screenshots: [docs/screenshots/admin](docs/screenshots/admin).
 
 ## Tests
 
-Backend (unit, architecture, and integration tests; the integration tests start PostgreSQL and MinIO containers, so Docker must be running):
+Backend (unit, architecture, and integration tests; the integration tests start PostgreSQL containers, plus MinIO for the S3 import test, so Docker must be running):
 
 ```bash
 dotnet test --solution GuessWho.slnx

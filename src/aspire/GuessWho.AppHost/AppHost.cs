@@ -2,7 +2,8 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 // Containers stop with the AppHost; their data lives in named Docker volumes and survives restarts.
 
-// Database: PostgreSQL 18 with pgAdmin; each backend module owns its own schema in this database.
+// Database: PostgreSQL 18 with pgAdmin; each backend module owns its own schema in this database. It also holds
+// the catalog's Wikipedia texts, summaries and photos (catalog.stored_objects).
 var postgres = builder.AddPostgres("postgres")
     .WithImageTag("18")
     .WithDataVolume()
@@ -10,19 +11,9 @@ var postgres = builder.AddPostgres("postgres")
 
 var database = postgres.AddDatabase("guesswho");
 
-// S3-compatible object storage for avatar images and Wikipedia knowledge texts.
-// MinIO no longer publishes images to Docker Hub; Chainguard's build is a maintained drop-in.
-var minio = builder.AddMinioContainer("minio")
-    .WithImageRegistry("cgr.dev")
-    .WithImage("chainguard/minio")
-    .WithImageTag("latest")
-    .WithDataVolume();
-
 var backend = builder.AddProject<Projects.GuessWho_Api>("backend")
     .WithReference(database)
     .WaitFor(database)
-    .WithReference(minio)
-    .WaitFor(minio)
     .WithHttpHealthCheck("/health");
 
 // Administrator account "admin". The password is generated once and kept in the AppHost user-secrets

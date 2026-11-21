@@ -3,13 +3,16 @@ using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using GuessWho.Catalog.Application.Abstractions;
-using Microsoft.Extensions.Options;
 
 namespace GuessWho.Catalog.Infrastructure.Storage;
 
-internal sealed class S3ObjectStore(IAmazonS3 s3, IOptions<S3Options> options) : IObjectStore
+/// <summary>
+/// The former object storage. Now only the source of the one-time <see cref="S3ObjectImport"/> and one side of the
+/// storage latency benchmark.
+/// </summary>
+internal sealed class S3ObjectStore(IAmazonS3 s3, string bucket) : IObjectStore
 {
-    private string Bucket => options.Value.BucketName;
+    private string Bucket => bucket;
 
     public async Task PutAsync(string key, Stream content, string contentType, CancellationToken cancellationToken)
     {

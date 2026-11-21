@@ -50,6 +50,25 @@ internal sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
     }
 }
 
+internal sealed class StoredObjectConfiguration : IEntityTypeConfiguration<StoredObjectRecord>
+{
+    public void Configure(EntityTypeBuilder<StoredObjectRecord> builder)
+    {
+        builder.ToTable("stored_objects");
+        builder.HasKey(o => o.Key);
+        builder.Property(o => o.Key).HasMaxLength(500);
+        builder.Property(o => o.Content).IsRequired();
+        builder.Property(o => o.ContentType).HasMaxLength(100).IsRequired();
+
+        // Every object belongs to a person; deleting the person deletes their texts and photo with them.
+        builder.HasOne<Person>()
+            .WithMany()
+            .HasForeignKey(o => o.PersonId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(o => o.PersonId);
+    }
+}
+
 internal sealed class DailyPuzzleConfiguration : IEntityTypeConfiguration<DailyPuzzle>
 {
     public void Configure(EntityTypeBuilder<DailyPuzzle> builder)

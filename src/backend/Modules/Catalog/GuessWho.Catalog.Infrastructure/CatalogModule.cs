@@ -1,4 +1,3 @@
-using Amazon.S3;
 using GuessWho.Catalog.Application;
 using GuessWho.Catalog.Application.Abstractions;
 using GuessWho.Catalog.Application.Dashboard;
@@ -17,6 +16,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace GuessWho.Catalog.Infrastructure;
 
@@ -36,6 +36,9 @@ public static class CatalogModule
     /// Service key of the summarizer's chat client; keyed so it never replaces the answer engine's client.
     /// </summary>
     public const string KnowledgeSummarizerChatClientKey = "knowledge-summarizer";
+
+    /// <summary>Service key of the PostgreSQL data source behind the object store.</summary>
+    internal const string ObjectStoreDataSourceKey = "catalog-object-store";
 
     public static IServiceCollection AddCatalogModule(this IServiceCollection services, IConfiguration configuration)
     {
@@ -64,14 +67,19 @@ public static class CatalogModule
         services.AddScoped<IPersonOverviewReader, PersonOverviewReader>();
         services.AddHealthChecks().AddDbContextCheck<CatalogDbContext>("catalog-db");
 
-        // Object storage. Missing settings stop the app at startup instead of failing the first upload.
-        services.AddOptions<S3Options>().ValidateOnStart();
-        services.AddSingleton<IConfigureOptions<S3Options>, ConfigureS3Options>();
+        // Knowledge texts, summaries and photos live in PostgreSQL (catalog.stored_objects), on a data source of
+        // their own so storing an object never saves a DbContext's pending changes.
+        services.AddKeyedSingleton(ObjectStoreDataSourceKey, (provider, _) => NpgsqlDataSource.Create(
+            provider.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName)
+                ?? throw new InvalidOperationException($"Connection string '{ConnectionName}' is not configured.")));
+        services.AddSingleton<IObjectStore>(provider =>
+            new PostgresObjectStore(provider.GetRequiredKeyedService<NpgsqlDataSource>(ObjectStoreDataSourceKey)));
+
+        // One-time move of the objects from the old S3 bucket (Catalog:S3Import). Incomplete settings stop the app
+        // at startup only when the import is enabled.
+        services.AddOptions<S3Options>().BindConfiguration(S3Options.SectionName).ValidateOnStart();
         services.AddSingleton<IValidateOptions<S3Options>, ValidateS3Options>();
-        services.AddSingleton<IAmazonS3>(provider =>
-            S3ObjectStore.CreateClient(provider.GetRequiredService<IOptions<S3Options>>().Value));
-        services.AddSingleton<S3ObjectStore>();
-        services.AddSingleton<IObjectStore>(provider => provider.GetRequiredService<S3ObjectStore>());
+        services.AddSingleton<S3ObjectImport>();
 
         // Wikipedia.
         services.AddHttpClient<IWikipediaClient, WikipediaClient>((provider, http) =>
