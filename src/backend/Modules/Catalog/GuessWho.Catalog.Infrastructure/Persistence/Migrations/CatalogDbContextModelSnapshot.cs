@@ -87,6 +87,45 @@ namespace GuessWho.Catalog.Infrastructure.Persistence.Migrations
                     b.ToTable("daily_puzzles", "catalog");
                 });
 
+            modelBuilder.Entity("GuessWho.Catalog.Infrastructure.Persistence.StoredObjectRecord", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("key");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("person_id");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Key")
+                        .HasName("pk_stored_objects");
+
+                    b.HasIndex("PersonId")
+                        .HasDatabaseName("ix_stored_objects_person_id");
+
+                    b.ToTable("stored_objects", "catalog");
+                });
+
             modelBuilder.Entity("GuessWho.Catalog.Domain.Persons.Person", b =>
                 {
                     b.OwnsOne("GuessWho.Catalog.Domain.Persons.PersonImage", "Image", b1 =>
@@ -197,6 +236,16 @@ namespace GuessWho.Catalog.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_daily_puzzles_persons_person_id");
+                });
+
+            modelBuilder.Entity("GuessWho.Catalog.Infrastructure.Persistence.StoredObjectRecord", b =>
+                {
+                    b.HasOne("GuessWho.Catalog.Domain.Persons.Person", null)
+                        .WithMany()
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_stored_objects_persons_person_id");
                 });
 #pragma warning restore 612, 618
         }

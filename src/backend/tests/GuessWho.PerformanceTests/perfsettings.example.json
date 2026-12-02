@@ -20,5 +20,20 @@
       "ReasoningEffort": "Low",
       "MaxOutputTokens": 16384
     }
+  },
+  "StorageBenchmark": {
+    "Enabled": false,
+    "Iterations": 100,
+    "Warmup": 10,
+    "Label": "",
+    "S3": {
+      "ServiceUrl": "https://s3.eu-central-1.amazonaws.com",
+      "AccessKey": "",
+      "SecretKey": "",
+      "BucketName": "guesswho",
+      "Region": "eu-central-1",
+      "ForcePathStyle": true
+    },
+    "Postgres": "Host=localhost;Port=5432;Database=guesswho;Username=guesswho;Password=..."
   }
 }

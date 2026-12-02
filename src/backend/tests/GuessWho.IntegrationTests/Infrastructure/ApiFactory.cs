@@ -9,25 +9,19 @@ using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Testcontainers.Minio;
 using Testcontainers.PostgreSql;
 
 namespace GuessWho.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Hosts the API against real PostgreSQL 18 and MinIO containers. External services (Wikipedia)
+/// Hosts the API against a real PostgreSQL 18 container. External services (Wikipedia)
 /// and the knowledge summarizer are replaced by stubs, and a header-driven test scheme stands in for sign-in.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    // MinIO no longer publishes images to Docker Hub; Chainguard's build is a maintained drop-in.
-    private const string MinioImage = "cgr.dev/chainguard/minio:latest";
-
     private const string TestOrCookieScheme = "TestOrCookie";
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
-
-    private readonly MinioContainer _minio = new MinioBuilder(MinioImage).Build();
 
     public StubWikipediaClient Wikipedia { get; } = new();
 
@@ -37,7 +31,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_postgres.StartAsync(), _minio.StartAsync());
+        await _postgres.StartAsync();
     }
 
     public const string AdminUsername = "test_admin";
@@ -75,16 +69,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         await base.DisposeAsync();
         await _postgres.DisposeAsync();
-        await _minio.DisposeAsync();
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:guesswho", _postgres.GetConnectionString());
-        builder.UseSetting(
-            "ConnectionStrings:minio",
-            $"Endpoint={_minio.GetConnectionString()};AccessKey={_minio.GetAccessKey()};SecretKey={_minio.GetSecretKey()}");
         builder.UseSetting("Catalog:Seed:Enabled", "false");
         builder.UseSetting("Catalog:Summarizer:BackfillOnStartup", "false");
         builder.UseSetting("RateLimiting:QuestionsPerMinute", "1000");

@@ -114,3 +114,79 @@ Each run writes to `perf-results/`:
 Models are not deterministic, so run each configuration a few times (or set `Performance:Repeat`) before
 comparing. Prompt caching makes later questions in a run cheaper and faster, so compare whole runs, not
 single questions.
+
+# Storage latency benchmark (S3 vs PostgreSQL)
+
+`StorageLatencyBenchmarkTests` measures how long the catalog's object storage takes to **write**, **read** (the
+whole body) and **delete** an object, in the S3 bucket the app used to use and in PostgreSQL, where it keeps them
+now. Both sides go through the app's own `IObjectStore` implementations (`S3ObjectStore` and `PostgresObjectStore`),
+so the numbers include the same SDK, driver and connection pooling the app uses.
+
+It talks to a real bucket and database, so it is **opt-in** (`StorageBenchmark:Enabled`) and skipped in CI.
+
+## What it measures
+
+Three payloads that match the catalog's objects (override them with `StorageBenchmark:Payloads`):
+
+| Payload | Size | Content |
+|---|---|---|
+| summary (JSON) | 6 KiB | prose-like text (compresses, like the real summaries) |
+| article (text) | 150 KiB | prose-like text |
+| photo (JPEG) | 250 KiB | random bytes (does not compress, like a real photo) |
+
+For each payload it runs `Warmup` rounds (default 10, not measured) and then `Iterations` rounds (default 100). Each
+round writes, reads and deletes one object in **both** stores; the store that goes first alternates every round, so
+network noise hits both alike. The report shows mean, p50, p95, p99 and max per store, payload and operation, the
+p50 ratio S3/PostgreSQL, and the latency of the very first call (cold connection, TLS handshake).
+
+It only touches:
+
+- keys under `benchmark/{runId}/` in the bucket, each deleted right after it is read;
+- a table `benchmark.stored_objects` (same shape as `catalog.stored_objects`, without the link to a person), which
+  it creates and drops again. The app's own tables are never read or written.
+
+Results go to `perf-results/storage-<timestamp>.md` and `.json` (git-ignored).
+
+## Run it
+
+Put the settings in `perfsettings.local.json` (see the `StorageBenchmark` section of `perfsettings.example.json`)
+or pass them as environment variables:
+
+```bash
+StorageBenchmark__Enabled=true \
+StorageBenchmark__Label="from the production host" \
+StorageBenchmark__S3__ServiceUrl=https://s3.eu-central-1.amazonaws.com \
+StorageBenchmark__S3__Region=eu-central-1 \
+StorageBenchmark__S3__BucketName=guesswho \
+StorageBenchmark__S3__AccessKey=... \
+StorageBenchmark__S3__SecretKey=... \
+StorageBenchmark__Postgres="Host=...;Port=5432;Database=guesswho;Username=guesswho;Password=..." \
+dotnet test --project src/backend/tests/GuessWho.PerformanceTests -- --filter-class "*StorageLatencyBenchmarkTests"
+```
+
+The S3 user needs `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on the bucket; the database user needs to
+create a schema (or run it against a scratch database).
+
+## Where to run it
+
+Latency depends mostly on where the benchmark runs. What matters for the game is the path **from the backend**: the
+backend talks to PostgreSQL over the compose network on the same host, and to S3 over the internet. So run the
+benchmark on the production host, where it sees the same network as the backend. In the deployment the database
+has no published port and sits on an internal network without internet access, so start an SDK container attached
+to both compose networks (with Coolify, the network names differ; see `docker network ls`):
+
+```bash
+docker create --name storage-benchmark -it -v "$PWD":/src -w /src \
+  --env-file benchmark.env --network guess-who_default mcr.microsoft.com/dotnet/sdk:10.0 \
+  dotnet test --project src/backend/tests/GuessWho.PerformanceTests -- --filter-class "*StorageLatencyBenchmarkTests"
+docker network connect guess-who_data storage-benchmark
+docker start -ai storage-benchmark && docker rm storage-benchmark
+```
+
+with the `StorageBenchmark__*` settings in `benchmark.env` and `Host=db` in the connection string. Running it on
+your own machine works too, but then both numbers include your internet connection, which hides most of the
+difference.
+
+Keep in mind that players rarely cause a storage read: `CatalogCache` keeps the day's summary and photo in memory, so
+the storage is read once per person and day (and per admin change). The latency matters most for admin actions
+(import, re-summarize, photo upload) and the first request after a restart or a new day.

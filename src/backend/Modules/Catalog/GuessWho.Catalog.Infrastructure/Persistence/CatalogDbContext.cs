@@ -13,6 +13,9 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
 
     public DbSet<DailyPuzzle> DailyPuzzles => Set<DailyPuzzle>();
 
+    /// <summary>Mapped for the schema only; <see cref="Storage.PostgresObjectStore"/> reads and writes it with SQL.</summary>
+    internal DbSet<StoredObjectRecord> StoredObjects => Set<StoredObjectRecord>();
+
     Task ICatalogUnitOfWork.SaveChangesAsync(CancellationToken cancellationToken) => SaveChangesAsync(cancellationToken);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
