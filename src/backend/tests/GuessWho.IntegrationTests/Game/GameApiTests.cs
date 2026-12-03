@@ -61,6 +61,16 @@ public sealed class GameApiTests(ApiFactory factory) : IAsyncLifetime
         return (await response.Content.ReadFromJsonAsync<AskResponseDto>(Json, Ct))!;
     }
 
+    private async Task<(string ContentType, byte[] Content)> StoredPhotoAsync(Guid personId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        await using var photo = await scope.ServiceProvider.GetRequiredService<ICatalogApi>().OpenPersonImageAsync(personId, Ct);
+        photo.ShouldNotBeNull();
+        using var buffer = new MemoryStream();
+        await photo.Content.CopyToAsync(buffer, Ct);
+        return (photo.ContentType, buffer.ToArray());
+    }
+
     private static async Task<string?> ProblemCodeAsync(HttpResponseMessage response)
     {
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(Json, Ct);
@@ -118,10 +128,13 @@ public sealed class GameApiTests(ApiFactory factory) : IAsyncLifetime
         guess.State.Progress.ShouldBe("Solved");
         guess.State.Solution.ShouldBe(new SolutionDto(_puzzle.DisplayName, Image));
 
+        // Today's person is whoever the shared catalog resolved, possibly one another test gave a new photo,
+        // so compare with the photo the catalog holds for that person rather than the stub's lead image.
+        var (expectedType, expectedBytes) = await StoredPhotoAsync(_puzzle.PersonId);
         var image = await player.GetAsync(new Uri(Image, UriKind.Relative), Ct);
         image.StatusCode.ShouldBe(HttpStatusCode.OK);
-        image.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
-        (await image.Content.ReadAsByteArrayAsync(Ct)).ShouldBe(StubWikipediaClient.LeadImage);
+        image.Content.Headers.ContentType!.MediaType.ShouldBe(expectedType);
+        (await image.Content.ReadAsByteArrayAsync(Ct)).ShouldBe(expectedBytes);
 
         var afterwards = await AskAsync(player, "Is this person tall?");
         afterwards.StatusCode.ShouldBe(HttpStatusCode.Conflict);
