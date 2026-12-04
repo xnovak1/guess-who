@@ -33,7 +33,7 @@ internal static class AuthEndpoints
         auth.MapPost("/register", Register).RequireRateLimiting(RateLimitPolicies.Auth);
         auth.MapPost("/login", Login).RequireRateLimiting(RateLimitPolicies.Auth);
         auth.MapPost("/logout", Logout);
-        auth.MapPost("/change-password", ChangePassword).RequireAuthorization();
+        auth.MapPost("/change-password", ChangePassword).RequireAuthorization().RequireRateLimiting(RateLimitPolicies.ChangePassword);
     }
 
     /// <summary>The signed-in user, if any. Also hands out the antiforgery token the SPA needs.</summary>
