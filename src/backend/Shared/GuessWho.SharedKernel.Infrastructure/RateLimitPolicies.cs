@@ -8,4 +8,7 @@ public static class RateLimitPolicies
 
     /// <summary>Sign-in and registration attempts, against password guessing.</summary>
     public const string Auth = "auth";
+
+    /// <summary>Password changes, which check the current password and so allow guessing it.</summary>
+    public const string ChangePassword = "change-password";
 }

@@ -33,12 +33,14 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.Admin, policy => policy.RequireRole(Roles.Admin));
 
 // Per client IP budgets per minute: questions may call a paid LLM API (RateLimiting:QuestionsPerMinute),
-// and sign-in attempts are capped against password guessing (RateLimiting:AuthAttemptsPerMinute).
+// and sign-in attempts are capped against password guessing (RateLimiting:AuthAttemptsPerMinute),
+// and so are password changes (RateLimiting:ChangePasswordPerMinute).
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy(RateLimitPolicies.GameQuestions, context => PerIpPerMinute(context, "RateLimiting:QuestionsPerMinute", 30));
     options.AddPolicy(RateLimitPolicies.Auth, context => PerIpPerMinute(context, "RateLimiting:AuthAttemptsPerMinute", 10));
+    options.AddPolicy(RateLimitPolicies.ChangePassword, context => PerIpPerMinute(context, "RateLimiting:ChangePasswordPerMinute", 5));
 });
 
 builder.Services

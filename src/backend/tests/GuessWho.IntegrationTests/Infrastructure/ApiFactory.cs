@@ -79,6 +79,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Catalog:Summarizer:BackfillOnStartup", "false");
         builder.UseSetting("RateLimiting:QuestionsPerMinute", "1000");
         builder.UseSetting("RateLimiting:AuthAttemptsPerMinute", "1000");
+        builder.UseSetting("RateLimiting:ChangePasswordPerMinute", "1000");
         builder.UseSetting("Identity:Admin:Username", AdminUsername);
         builder.UseSetting("Identity:Admin:Password", AdminPassword);
 
