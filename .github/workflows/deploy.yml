@@ -4,6 +4,9 @@
 # Coolify builds and runs deploy/docker-compose.yml from this repository. Its own "auto deploy on push"
 # must be off, so nothing reaches production without passing this pipeline.
 #
+# A pull request labelled "skip-deploy" is still tested after the merge, but not deployed (for example
+# documentation-only changes).
+#
 # Settings (repository → Settings → Environments → "production"):
 #   variable COOLIFY_URL            e.g. https://coolify.example.com
 #   variable COOLIFY_RESOURCE_UUID  the UUID of the Guess Who resource in Coolify
@@ -29,9 +32,38 @@ jobs:
     name: CI
     uses: ./.github/workflows/ci.yml
 
+  # Decides whether the merged pull request asked not to be deployed.
+  check-skip:
+    name: Check skip-deploy label
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      skip: ${{ steps.label.outputs.skip }}
+    steps:
+      - name: Look for the skip-deploy label on the merged pull request
+        id: label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          skip=false
+          # A manual run always deploys.
+          if [ "$EVENT" = "push" ]; then
+            labels=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq '.[].labels[].name')
+            if echo "$labels" | grep -qx 'skip-deploy'; then
+              skip=true
+              echo "The merged pull request has the skip-deploy label: not deploying."
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
   deploy:
     name: Deploy to Coolify
-    needs: ci
+    needs: [ci, check-skip]
+    if: needs.check-skip.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
