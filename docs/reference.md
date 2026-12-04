@@ -116,6 +116,8 @@ The backend sends its metrics, traces and logs over OTLP to an OpenTelemetry Col
 | [`ci.yml`](../.github/workflows/ci.yml) | every pull request to `main` | backend tests (unit, architecture, integration with Testcontainers), frontend formatting/tests/build, both Docker images, compose validation; the **CI result** job sums them up |
 | [`deploy.yml`](../.github/workflows/deploy.yml) | every push to `main` (and manually) | runs the same CI on the merged code, then has Coolify deploy, waits until the deployment has finished and smoke-tests the live app |
 
+Put the **`skip-deploy`** label on a pull request to merge it without deploying (for example documentation-only changes). CI still runs on the merged code; only the deployment is skipped. The label must be on the pull request when it is merged. Manual runs always deploy.
+
 Deployments run one at a time in merge order. A failed test or deployment shows as a failed run on the commit in `main`.
 
 ### One-time setup
