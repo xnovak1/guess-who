@@ -77,12 +77,6 @@ public static class CatalogModule
         services.AddSingleton<IObjectStore>(provider =>
             new PostgresObjectStore(provider.GetRequiredKeyedService<NpgsqlDataSource>(ObjectStoreDataSourceKey)));
 
-        // One-time move of the objects from the old S3 bucket (Catalog:S3Import). Incomplete settings stop the app
-        // at startup only when the import is enabled.
-        services.AddOptions<S3Options>().BindConfiguration(S3Options.SectionName).ValidateOnStart();
-        services.AddSingleton<IValidateOptions<S3Options>, ValidateS3Options>();
-        services.AddSingleton<S3ObjectImport>();
-
         // Wikipedia.
         services.AddHttpClient<IWikipediaClient, WikipediaClient>((provider, http) =>
         {

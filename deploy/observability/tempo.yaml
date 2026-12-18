@@ -16,7 +16,7 @@ metrics_generator:
   processor:
     service_graphs:
       # Names the nodes the backend calls without tracing them itself: PostgreSQL by its database system,
-      # S3, Wikipedia and the LLM provider by their host.
+      # Wikipedia and the LLM provider by their host.
       peer_attributes: [peer.service, db.system.name, db.system, server.address]
   registry:
     external_labels:

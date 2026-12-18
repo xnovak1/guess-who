@@ -6,9 +6,6 @@
 #
 #   cp deploy/.env.example deploy/.env   # then fill it in
 #   docker compose -f deploy/docker-compose.yml up -d --build
-#
-# Photos and knowledge texts are stored in the database. S3_IMPORT_* only moves them once from the S3 bucket
-# older versions used; see deploy/.env.example.
 
 name: guess-who
 
@@ -39,13 +36,6 @@ services:
       # Client IPs (for rate limiting) and the original scheme come from the frontend proxy.
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       ConnectionStrings__guesswho: "Host=db;Port=5432;Database=guesswho;Username=guesswho;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}"
-      Catalog__S3Import__Enabled: ${S3_IMPORT_ENABLED:-false}
-      Catalog__S3Import__ServiceUrl: ${S3_SERVICE_URL:-}
-      Catalog__S3Import__AccessKey: ${S3_ACCESS_KEY:-}
-      Catalog__S3Import__SecretKey: ${S3_SECRET_KEY:-}
-      Catalog__S3Import__BucketName: ${S3_BUCKET:-guesswho}
-      Catalog__S3Import__Region: ${S3_REGION:-us-east-1}
-      Catalog__S3Import__ForcePathStyle: ${S3_FORCE_PATH_STYLE:-true}
       Identity__Admin__Username: ${ADMIN_USERNAME:-admin}
       Identity__Admin__Password: ${ADMIN_PASSWORD:-}
       Catalog__Seed__Enabled: ${SEED_CATALOG:-true}

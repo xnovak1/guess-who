@@ -79,7 +79,6 @@ Then open `http://<host>:8080` (or your `HTTP_PORT`).
 - **Data:** the volume `db-data` holds the database. `data-protection-keys` holds the keys of the sign-in and antiforgery cookies, so restarts do not sign anyone out.
 - **HTTPS:** nginx speaks plain HTTP. Put a TLS-terminating proxy or load balancer in front; nginx passes its `X-Forwarded-Proto` on, so cookies are marked `Secure`. Client IPs for rate limiting come from `X-Forwarded-For`.
 - **nginx:** sends a strict Content-Security-Policy and other security headers, caches hashed assets for a year and `index.html` never, and serves deep links like `/account/stats`. The import status stream (`/api/catalog/admin/import-jobs/events`) has a location of its own with response buffering off, so each server-sent event reaches the browser at once.
-- **Upgrading from a version that used S3:** see [Moving existing data from S3](#moving-existing-data-from-s3).
 
 ## Observability (Grafana)
 
@@ -230,7 +229,7 @@ Failed jobs are not retried automatically; **Retry** in the People table (or `re
 
 ### Catalog storage
 
-Article texts, summaries and photos are stored in PostgreSQL, in `catalog.stored_objects` (about 20 MB for the whole catalog), behind the same `IObjectStore` interface the app used for S3:
+Article texts, summaries and photos are stored in PostgreSQL, in `catalog.stored_objects` (about 20 MB for the whole catalog), behind the `IObjectStore` interface:
 
 | Column | Meaning |
 |---|---|
@@ -240,18 +239,6 @@ Article texts, summaries and photos are stored in PostgreSQL, in `catalog.stored
 | `content_type`, `size_bytes`, `updated_at` | Metadata |
 
 The objects are read through their own connection pool, separate from EF Core, so storing one never saves other pending changes. Players rarely cause a read: the [catalog cache](#caching) serves the day's summary and photo from memory.
-
-#### Moving existing data from S3
-
-Versions before this one kept these objects in an S3-compatible bucket. To move them once:
-
-1. In `deploy/.env`, set `S3_IMPORT_ENABLED=true` and the old bucket's `S3_SERVICE_URL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_REGION` and `S3_FORCE_PATH_STYLE` (the same values as before), then deploy.
-2. On startup, after the migrations, the backend copies every object a person refers to that the database doesn't have yet, before it serves requests. The log shows `S3 import finished: N objects copied …, M missing in the bucket`.
-3. Set `S3_IMPORT_ENABLED=false`, remove the S3 keys and deploy again. Once the app works without the bucket, delete the bucket.
-
-The import never deletes anything from the bucket, and running it again only copies what is still missing. Locally, the same settings are `Catalog:S3Import:*`.
-
-To compare the latency of the two stores, run the opt-in storage benchmark; see [src/backend/tests/GuessWho.PerformanceTests/README.md](../src/backend/tests/GuessWho.PerformanceTests/README.md#storage-latency-benchmark-s3-vs-postgresql).
 
 ### Knowledge summaries
 
