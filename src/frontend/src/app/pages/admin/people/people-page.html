@@ -40,6 +40,10 @@
   <button type="button" class="add-person" (click)="editing.set('new')">+ Add person</button>
 </div>
 
+@if (actionError(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+
 <app-data-table
   caption="People"
   emptyText="No person matches these filters."
@@ -116,6 +120,35 @@
           <span class="muted">Missing</span>
         }
       }
+      @case ('import') {
+        @if (person.import; as job) {
+          <span class="import" aria-live="polite">
+            <span
+              [class]="importBadge(job)"
+              [attr.title]="job.error ? job.error.code + ': ' + job.error.description : null"
+              >{{ importLabel(job) }}</span
+            >
+            @if (job.status === 'Failed') {
+              <button
+                type="button"
+                class="retry"
+                [disabled]="retrying().has(person.id)"
+                [attr.aria-label]="'Retry the import of ' + person.displayName"
+                (click)="retry(person)"
+              >
+                {{ retrying().has(person.id) ? 'Queuing…' : 'Retry' }}
+              </button>
+              @if (job.error) {
+                <span class="sub error-text">{{ job.error.description }}</span>
+              }
+            } @else if (!isUnfinished(job.status) && job.finishedAt) {
+              <span class="sub">{{ job.finishedAt | date: 'd MMM, HH:mm' }}</span>
+            }
+          </span>
+        } @else {
+          <span class="muted">–</span>
+        }
+      }
       @case ('folder') {
         <code class="object-key" title="Folder name under images/ and knowledge/">{{
           person.id
@@ -131,6 +164,7 @@
     [scheduled]="target !== 'new' && target.status !== 'NotAssigned'"
     (closed)="editing.set(null)"
     (saved)="onSaved()"
+    (changed)="list.reload()"
     (deleted)="onSaved()"
   />
 }

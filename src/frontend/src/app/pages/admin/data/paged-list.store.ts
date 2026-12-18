@@ -137,6 +137,10 @@ export function pagedListStore<T, F extends object>(config: PagedListConfig<T, F
           }
           load(0);
         },
+        /** Changes rows already loaded, e.g. from a live update, without asking the server. */
+        updateItems(update: (item: T) => T): void {
+          patchState(store, { items: store.items().map(update) });
+        },
         /** Changes filters and goes back to the first page; `typing` waits for the user to pause. */
         setFilter(patch: Partial<F>, typing = false): void {
           patchState(store, { filter: { ...store.filter(), ...patch }, page: 1 });

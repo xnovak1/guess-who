@@ -1,7 +1,9 @@
 using GuessWho.Catalog.Application.Dashboard;
+using GuessWho.Catalog.Application.Imports;
 using GuessWho.Catalog.Application.Persons;
 using GuessWho.Catalog.Application.Puzzles;
 using GuessWho.Catalog.Contracts;
+using GuessWho.Catalog.Domain.Imports;
 using GuessWho.SharedKernel;
 using GuessWho.SharedKernel.Infrastructure;
 using GuessWho.SharedKernel.Paging;
@@ -12,7 +14,10 @@ using Microsoft.AspNetCore.Routing;
 
 namespace GuessWho.Catalog.Infrastructure.Endpoints;
 
-/// <summary>Catalog administration: people, their Wikipedia knowledge and photos, and the puzzle schedule.</summary>
+/// <summary>
+/// Catalog administration: people, their Wikipedia knowledge and photos, the background import jobs and the
+/// puzzle schedule.
+/// </summary>
 internal static class AdminCatalogEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints)
@@ -26,7 +31,7 @@ internal static class AdminCatalogEndpoints
         persons.MapGet("/{id:guid}", GetPerson);
         persons.MapPost("/", CreatePerson);
         persons.MapPost("/from-wikipedia", CreatePersonFromWikipedia)
-            .WithDescription("Adds a person from a Wikipedia article link and imports the article text and lead photo into storage.");
+            .WithDescription("Adds a person from a Wikipedia article link and queues the import of the article text, its summary and the lead photo. Answers at once; the import runs in the background.");
         persons.MapPut("/{id:guid}", UpdatePerson);
         persons.MapDelete("/{id:guid}", DeletePerson);
         persons.MapGet("/{id:guid}/image", GetImage);
@@ -36,11 +41,16 @@ internal static class AdminCatalogEndpoints
             .WithDescription("Replaces the photo. The body is the raw image; Content-Type must be image/jpeg, image/png or image/webp.");
         persons.MapGet("/{id:guid}/knowledge", GetKnowledge);
         persons.MapPost("/{id:guid}/knowledge/refresh", RefreshKnowledge)
-            .WithDescription("Downloads the latest article revision, stores it and summarizes it again.");
+            .WithDescription("Queues a background job that downloads the latest article revision, stores it and summarizes it again.");
         persons.MapGet("/{id:guid}/knowledge/summary", GetKnowledgeSummary)
             .WithDescription("The compact JSON fact sheet the answer engine reads.");
         persons.MapPost("/{id:guid}/knowledge/summarize", SummarizeKnowledge)
-            .WithDescription("Creates the summary again from the stored article, without contacting Wikipedia.");
+            .WithDescription("Queues a background job that creates the summary again from the stored article, without contacting Wikipedia.");
+
+        var importJobs = admin.MapGroup("/import-jobs");
+        importJobs.MapGet("/{id:guid}", GetImportJob);
+        importJobs.MapGet("/events", ImportJobEvents.Stream)
+            .WithDescription("Server-sent events: an 'import' event with the job each time an import job is queued, starts or finishes, and a 'heartbeat' event every 20 seconds.");
 
         var puzzles = admin.MapGroup("/puzzles");
         puzzles.MapGet("/", ListPuzzles);
@@ -177,12 +187,9 @@ internal static class AdminCatalogEndpoints
         return text.IsSuccess ? TypedResults.Text(text.Value, "text/plain; charset=utf-8") : text.Error.ToProblem();
     }
 
-    private static async Task<Results<Ok<KnowledgeImportResult>, ProblemHttpResult>> RefreshKnowledge(
-        Guid id, PersonKnowledgeImporter importer, CancellationToken cancellationToken)
-    {
-        var result = await importer.ImportAsync(id, cancellationToken);
-        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
-    }
+    private static Task<Results<Accepted<ImportJobDetails>, ProblemHttpResult>> RefreshKnowledge(
+        Guid id, PersonCommands commands, CancellationToken cancellationToken) =>
+        QueueImportAsync(id, ImportJobKind.Import, commands, cancellationToken);
 
     private static async Task<Results<ContentHttpResult, ProblemHttpResult>> GetKnowledgeSummary(
         Guid id, PersonQueries queries, CancellationToken cancellationToken)
@@ -191,11 +198,24 @@ internal static class AdminCatalogEndpoints
         return summary.IsSuccess ? TypedResults.Text(summary.Value, "application/json; charset=utf-8") : summary.Error.ToProblem();
     }
 
-    private static async Task<Results<Ok<KnowledgeSummaryResult>, ProblemHttpResult>> SummarizeKnowledge(
-        Guid id, PersonKnowledgeImporter importer, CancellationToken cancellationToken)
+    private static Task<Results<Accepted<ImportJobDetails>, ProblemHttpResult>> SummarizeKnowledge(
+        Guid id, PersonCommands commands, CancellationToken cancellationToken) =>
+        QueueImportAsync(id, ImportJobKind.Summarize, commands, cancellationToken);
+
+    private static async Task<Results<Accepted<ImportJobDetails>, ProblemHttpResult>> QueueImportAsync(
+        Guid personId, ImportJobKind kind, PersonCommands commands, CancellationToken cancellationToken)
     {
-        var result = await importer.SummarizeAsync(id, cancellationToken);
-        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
+        var result = await commands.QueueImportAsync(personId, kind, cancellationToken);
+        return result.IsSuccess
+            ? TypedResults.Accepted($"/api/catalog/admin/import-jobs/{result.Value.Id}", result.Value)
+            : result.Error.ToProblem();
+    }
+
+    private static async Task<Results<Ok<ImportJobDetails>, ProblemHttpResult>> GetImportJob(
+        Guid id, PersonQueries queries, CancellationToken cancellationToken)
+    {
+        var job = await queries.GetImportJobAsync(id, cancellationToken);
+        return job.IsSuccess ? TypedResults.Ok(job.Value) : job.Error.ToProblem();
     }
 
     private static async Task<Ok<IReadOnlyList<ScheduledPuzzle>>> ListPuzzles(

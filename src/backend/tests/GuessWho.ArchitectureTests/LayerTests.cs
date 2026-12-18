@@ -22,8 +22,7 @@ public class LayerTests
                 Modules.Namespace(module, "Application"),
                 Modules.Namespace(module, "Infrastructure"),
                 "Microsoft.EntityFrameworkCore",
-                "Microsoft.AspNetCore",
-                "Amazon")
+                "Microsoft.AspNetCore")
             .GetResult();
 
         result.IsSuccessful.ShouldBeTrue($"Offending types: {ModuleBoundaryTests.Offenders(result)}");
@@ -43,7 +42,6 @@ public class LayerTests
                 "Microsoft.AspNetCore",
                 "Microsoft.EntityFrameworkCore",
                 "Npgsql",
-                "Amazon",
                 "AngleSharp")
             .GetResult();
 

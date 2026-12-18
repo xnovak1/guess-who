@@ -42,10 +42,10 @@ jobs:
       - name: Build
         run: dotnet build GuessWho.slnx --configuration Release --no-restore
 
-      # Unit, architecture and integration tests. The integration tests start PostgreSQL 18 (and MinIO for
-      # the S3 import test) with Testcontainers (Docker is available on GitHub's Ubuntu runners). The live
-      # LLM tests skip themselves because no AnswerEngine settings are configured here, and so do the opt-in
-      # performance tests (Performance__Enabled and StorageBenchmark__Enabled are not set).
+      # Unit, architecture and integration tests. The integration tests start PostgreSQL 18 with
+      # Testcontainers (Docker is available on GitHub's Ubuntu runners). The live LLM tests skip themselves
+      # because no AnswerEngine settings are configured here, and so do the opt-in performance tests
+      # (Performance__Enabled is not set).
       - name: Test
         run: dotnet test --solution GuessWho.slnx --configuration Release --no-build
 

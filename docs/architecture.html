@@ -1,0 +1,239 @@
+<!doctype html>
+<!--
+  Source of docs/architecture.png. To update the picture, edit this file, then render it at 1200x760
+  (for example with Playwright: page.setViewportSize({ width: 1200, height: 760 }), deviceScaleFactor 2,
+  page.screenshot({ path: 'docs/architecture.png' })).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Guess Who architecture</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 760px;
+        background: #111214;
+        color: #f2f2f2;
+        font-family: Inter, 'Helvetica Neue', Arial, sans-serif;
+        overflow: hidden;
+      }
+      .box {
+        position: absolute;
+        border: 1.5px solid #34363b;
+        border-radius: 14px;
+        background: #18191c;
+        padding: 18px 18px;
+      }
+      .dashed {
+        border-style: dashed;
+        border-color: #4a4c52;
+        background: transparent;
+      }
+      .backend {
+        border: 2px solid #e8cf5c;
+        border-radius: 18px;
+        background: #141518;
+      }
+      .eyebrow {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        white-space: nowrap;
+        text-transform: uppercase;
+        color: #e8cf5c;
+        margin-bottom: 7px;
+      }
+      .title {
+        font-size: 15px;
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      .big {
+        font-size: 16px;
+      }
+      .muted {
+        font-size: 12px;
+        line-height: 1.45;
+        color: #a5a7ad;
+      }
+      .module {
+        position: absolute;
+        width: 170px;
+        height: 86px;
+        padding: 12px 13px;
+        border: 1.5px solid #34363b;
+        border-radius: 10px;
+        background: #1b1c20;
+        padding: 13px 14px;
+      }
+      .module .title {
+        font-size: 13px;
+        margin-bottom: 4px;
+      }
+      .new {
+        border-color: #e8cf5c80;
+      }
+      .tag {
+        display: inline-block;
+        padding: 1px 7px;
+        margin-inline-start: 6px;
+        border-radius: 999px;
+        background: #e8cf5c22;
+        color: #e8cf5c;
+        font-size: 10.5px;
+        font-weight: 600;
+        vertical-align: 1px;
+      }
+      .note {
+        position: absolute;
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: #a5a7ad;
+      }
+      .label {
+        position: absolute;
+        font-size: 11.5px;
+        color: #a5a7ad;
+      }
+      .label.accent {
+        color: #e8cf5c;
+      }
+      svg {
+        position: absolute;
+        inset: 0;
+      }
+      .inner {
+        position: absolute;
+        left: 18px;
+        right: 18px;
+        bottom: 18px;
+        height: 46px;
+        border: 1.5px solid #34363b;
+        border-radius: 10px;
+        padding: 13px 14px;
+        font-size: 13.5px;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="1200" height="760">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#8b8d93" />
+        </marker>
+        <marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#e8cf5c" />
+        </marker>
+      </defs>
+      <g stroke="#8b8d93" stroke-width="1.5" fill="none">
+        <line x1="200" y1="290" x2="256" y2="290" marker-end="url(#a)" />
+        <line x1="430" y1="290" x2="486" y2="290" marker-end="url(#a)" />
+        <line x1="890" y1="150" x2="976" y2="150" marker-end="url(#a)" />
+        <line x1="890" y1="250" x2="976" y2="250" marker-end="url(#a)" />
+        <line x1="890" y1="420" x2="976" y2="420" marker-end="url(#a)" />
+        <line x1="690" y1="560" x2="690" y2="606" marker-end="url(#a)" />
+      </g>
+      <g stroke="#e8cf5c" stroke-width="1.5" stroke-dasharray="5 4" fill="none">
+        <line x1="486" y1="330" x2="434" y2="330" marker-end="url(#y)" />
+        <line x1="256" y1="330" x2="204" y2="330" marker-end="url(#y)" />
+      </g>
+    </svg>
+
+    <div class="label" style="left: 214px; top: 270px">HTTPS</div>
+    <div class="label" style="left: 440px; top: 270px">/api</div>
+    <div class="label accent" style="left: 212px; top: 338px">SSE</div>
+    <div class="label accent" style="left: 436px; top: 338px">SSE</div>
+    <div class="label" style="left: 905px; top: 130px">HTTP</div>
+    <div class="label" style="left: 905px; top: 230px">HTTPS</div>
+    <div class="label" style="left: 903px; top: 400px">OTLP</div>
+    <div class="label" style="left: 700px; top: 575px">EF Core · Npgsql</div>
+
+    <div class="box" style="left: 30px; top: 225px; width: 170px; height: 140px">
+      <div class="eyebrow">Browser</div>
+      <div class="title big">Angular 22 SPA</div>
+      <div class="muted">Signals, NgRx store<br />Players and admins<br />Live import status</div>
+    </div>
+
+    <div class="box" style="left: 260px; top: 225px; width: 170px; height: 140px">
+      <div class="eyebrow">Frontend container</div>
+      <div class="title big">nginx</div>
+      <div class="muted">Static build, CSP<br />Proxies /api and the<br />import event stream</div>
+    </div>
+
+    <div class="box backend" style="left: 490px; top: 100px; width: 400px; height: 460px">
+      <div class="eyebrow">Backend container</div>
+      <div class="title big">ASP.NET API (.NET 10) · modular monolith</div>
+      <div class="module" style="left: 18px; top: 72px">
+        <div class="title">Game</div>
+        <div class="muted">Questions, answer engine, answer cache</div>
+      </div>
+      <div class="module" style="left: 208px; top: 72px">
+        <div class="title">Catalog</div>
+        <div class="muted">People, Wikipedia import, summaries</div>
+      </div>
+      <div class="module" style="left: 18px; top: 172px">
+        <div class="title">Identity</div>
+        <div class="muted">Accounts, roles, cookie sign-in</div>
+      </div>
+      <div class="module" style="left: 208px; top: 172px">
+        <div class="title">Statistics</div>
+        <div class="muted">Streaks, percentiles, leaderboard</div>
+      </div>
+      <div class="module new" style="left: 18px; top: 272px; width: 364px; height: 80px">
+        <div class="title">Background imports <span class="tag">Catalog</span></div>
+        <div class="muted">Jobs in PostgreSQL → Channel → ImportWorker<br />Survive restarts · live status over SSE</div>
+      </div>
+      <div class="note" style="left: 18px; top: 370px; width: 364px">
+        Modules talk only through their *.Contracts projects (enforced by architecture tests).
+      </div>
+      <div class="note" style="left: 18px; top: 416px">Rate limiting · CSRF · HybridCache · OpenTelemetry</div>
+    </div>
+
+    <div class="box dashed" style="left: 980px; top: 90px; width: 190px; height: 85px">
+      <div class="title">Wikipedia</div>
+      <div class="muted">Article text and photos</div>
+    </div>
+
+    <div class="box dashed" style="left: 980px; top: 195px; width: 190px; height: 110px">
+      <div class="title">LLM provider</div>
+      <div class="muted">OpenRouter, Anthropic, OpenAI-compatible, Ollama</div>
+    </div>
+
+    <div class="box" style="left: 980px; top: 380px; width: 190px; height: 340px">
+      <div class="eyebrow">Observability</div>
+      <div class="title">OTel Collector</div>
+      <div class="muted" style="margin-top: 16px; line-height: 1.9">
+        Prometheus · metrics<br />Tempo · traces<br />Loki · logs
+      </div>
+      <div class="module" style="position: relative; width: auto; height: 46px; margin-top: 22px">
+        <div class="title">Grafana</div>
+      </div>
+      <div class="muted" style="margin-top: 24px">7 days retention<br />Admins only</div>
+    </div>
+
+    <div class="box" style="left: 490px; top: 610px; width: 400px; height: 110px">
+      <div class="eyebrow">Database (internal network)</div>
+      <div class="title big">PostgreSQL 18</div>
+      <div class="muted">
+        One schema per module: catalog, game, identity, statistics<br />Articles, summaries, photos and import jobs live here too
+      </div>
+    </div>
+
+    <div class="box dashed" style="left: 30px; top: 470px; width: 400px; height: 250px">
+      <div class="eyebrow">Delivery</div>
+      <div class="title">Pull request → GitHub Actions CI</div>
+      <div class="muted">Unit, architecture and integration tests,<br />frontend tests, Docker builds</div>
+      <div class="title" style="margin-top: 18px">Merge to main → deploy</div>
+      <div class="muted">
+        CI again, then Coolify deploys the<br />docker compose stack and a smoke test<br />checks the
+        live app
+      </div>
+    </div>
+  </body>
+</html>

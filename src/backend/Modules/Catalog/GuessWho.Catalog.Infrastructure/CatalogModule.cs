@@ -2,6 +2,7 @@ using GuessWho.Catalog.Application;
 using GuessWho.Catalog.Application.Abstractions;
 using GuessWho.Catalog.Application.Dashboard;
 using GuessWho.Catalog.Infrastructure.Endpoints;
+using GuessWho.Catalog.Infrastructure.Imports;
 using GuessWho.Catalog.Infrastructure.Persistence;
 using GuessWho.Catalog.Infrastructure.Seeding;
 using GuessWho.Catalog.Infrastructure.Storage;
@@ -65,6 +66,7 @@ public static class CatalogModule
         services.AddScoped<IPersonRepository, PersonRepository>();
         services.AddScoped<IDailyPuzzleRepository, DailyPuzzleRepository>();
         services.AddScoped<IPersonOverviewReader, PersonOverviewReader>();
+        services.AddScoped<IImportJobRepository, ImportJobRepository>();
         services.AddHealthChecks().AddDbContextCheck<CatalogDbContext>("catalog-db");
 
         // Knowledge texts, summaries and photos live in PostgreSQL (catalog.stored_objects), on a data source of
@@ -74,12 +76,6 @@ public static class CatalogModule
                 ?? throw new InvalidOperationException($"Connection string '{ConnectionName}' is not configured.")));
         services.AddSingleton<IObjectStore>(provider =>
             new PostgresObjectStore(provider.GetRequiredKeyedService<NpgsqlDataSource>(ObjectStoreDataSourceKey)));
-
-        // One-time move of the objects from the old S3 bucket (Catalog:S3Import). Incomplete settings stop the app
-        // at startup only when the import is enabled.
-        services.AddOptions<S3Options>().BindConfiguration(S3Options.SectionName).ValidateOnStart();
-        services.AddSingleton<IValidateOptions<S3Options>, ValidateS3Options>();
-        services.AddSingleton<S3ObjectImport>();
 
         // Wikipedia.
         services.AddHttpClient<IWikipediaClient, WikipediaClient>((provider, http) =>
@@ -111,9 +107,15 @@ public static class CatalogModule
                     provider.GetRequiredService<ILogger<LlmKnowledgeSummarizer>>()),
             });
 
+        // Background imports: jobs are stored in catalog.person_import_jobs and handed to the worker through an
+        // in-process channel. The worker starts after the initializer has migrated the database.
+        services.AddOptions<ImportQueueOptions>().BindConfiguration(ImportQueueOptions.SectionName);
+        services.AddSingleton<ChannelImportJobDispatcher>();
+        services.AddSingleton<IImportJobDispatcher>(provider => provider.GetRequiredService<ChannelImportJobDispatcher>());
+
         services.AddHostedService<CatalogInitializer>();
+        services.AddHostedService<ImportWorker>();
         services.AddHostedService<CatalogSeeder>();
-        services.AddHostedService<KnowledgeSummaryBackfill>();
 
         return services;
     }

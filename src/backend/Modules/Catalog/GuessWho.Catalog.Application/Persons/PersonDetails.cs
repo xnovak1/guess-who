@@ -1,3 +1,4 @@
+using GuessWho.Catalog.Application.Imports;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.SharedKernel;
 
@@ -20,6 +21,7 @@ public sealed record PersonFromWikipediaInput(
     IReadOnlyList<string>? Aliases = null,
     bool IsActive = true);
 
+/// <param name="Import">The person's latest background import job, when the caller looked it up.</param>
 public sealed record PersonDetails(
     Guid Id,
     string DisplayName,
@@ -31,9 +33,12 @@ public sealed record PersonDetails(
     bool IsPlayable,
     bool HasImage,
     KnowledgeDetails? Knowledge,
-    SummaryDetails? Summary)
+    SummaryDetails? Summary,
+    ImportJobDetails? Import = null)
 {
-    public static PersonDetails From(Person person)
+    public static PersonDetails From(Person person) => From(person, null);
+
+    public static PersonDetails From(Person person, ImportJobDetails? import)
     {
         ArgumentNullException.ThrowIfNull(person);
 
@@ -48,7 +53,8 @@ public sealed record PersonDetails(
             person.IsPlayable,
             person.Image is not null,
             person.Knowledge is { } k ? new KnowledgeDetails(k.RevisionId, k.Length, k.FetchedAt) : null,
-            person.Summary is { } s ? new SummaryDetails(s.RevisionId, s.Length, s.CreatedAt) : null);
+            person.Summary is { } s ? new SummaryDetails(s.RevisionId, s.Length, s.CreatedAt) : null,
+            import);
     }
 }
 
@@ -69,9 +75,12 @@ public sealed record KnowledgeImportResult(
 
 public sealed record KnowledgeSummaryResult(long RevisionId, int Length);
 
-/// <summary>Result of creating or updating a person, including the automatic knowledge import.</summary>
-/// <param name="ImportError">Why the knowledge import failed; the person change itself was saved.</param>
-public sealed record PersonChangeResult(PersonDetails Person, KnowledgeImportResult? Import, Error? ImportError);
+/// <summary>Result of creating or updating a person.</summary>
+/// <param name="Import">
+/// The background job that imports the article, when the change needs one (a new person, or a new article).
+/// The response does not wait for it; its progress arrives as import status events.
+/// </param>
+public sealed record PersonChangeResult(PersonDetails Person, ImportJobDetails? Import);
 
 public static class PersonImageErrors
 {

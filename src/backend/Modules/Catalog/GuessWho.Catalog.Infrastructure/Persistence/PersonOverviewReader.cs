@@ -1,4 +1,5 @@
 using GuessWho.Catalog.Application.Dashboard;
+using GuessWho.Catalog.Application.Imports;
 using GuessWho.SharedKernel.Paging;
 using Microsoft.EntityFrameworkCore;
 
@@ -44,6 +45,11 @@ internal sealed class PersonOverviewReader(CatalogDbContext db) : IPersonOvervie
             LastPlayed = db.DailyPuzzles.Where(d => d.PersonId == p.Id && d.Id <= today).Max(d => (DateOnly?)d.Id),
             NextPlanned = db.DailyPuzzles.Where(d => d.PersonId == p.Id && d.Id > today).Min(d => (DateOnly?)d.Id),
             TimesPlayed = db.DailyPuzzles.Count(d => d.PersonId == p.Id && d.Id <= today),
+            Import = db.ImportJobs
+                .Where(j => j.PersonId == p.Id)
+                .OrderByDescending(j => j.CreatedAt)
+                .ThenByDescending(j => j.Id)
+                .FirstOrDefault(),
         })
         .Select(r => new
         {
@@ -91,7 +97,8 @@ internal sealed class PersonOverviewReader(CatalogDbContext db) : IPersonOvervie
                 r.Status,
                 r.Row.LastPlayed,
                 r.Row.NextPlanned,
-                r.Row.TimesPlayed)).ToList(),
+                r.Row.TimesPlayed,
+                r.Row.Import is null ? null : ImportJobDetails.From(r.Row.Import))).ToList(),
             total,
             page.Page,
             page.PageSize);

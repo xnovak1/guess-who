@@ -1145,7 +1145,7 @@
     },
     {
       "type": "row",
-      "title": "Dependencies (database, S3, Wikipedia, LLM provider)",
+      "title": "Dependencies (database, Wikipedia, LLM provider)",
       "id": 21,
       "collapsed": false,
       "gridPos": {
@@ -1164,7 +1164,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Calls to S3, Wikipedia and the LLM provider. A host alone is successful calls; a host with a status code or error type is failed calls.",
+      "description": "Calls to Wikipedia and the LLM provider. A host alone is successful calls; a host with a status code or error type is failed calls.",
       "gridPos": {
         "h": 8,
         "w": 8,

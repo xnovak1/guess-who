@@ -20,50 +20,51 @@
               {{ articleTitle(done.person) }}</a
             >
           </dd>
-          <dt>Text</dt>
-          <dd>
-            @if (done.import; as imported) {
-              <span class="badge yes">Saved</span> {{ imported.length | number }}
-              characters
+          <dt>Import</dt>
+          <dd aria-live="polite">
+            @if (job(); as current) {
+              <span [class]="importBadge(current)">{{ importLabel(current) }}</span>
+              {{ importDetail(current) }}
             } @else {
-              <span class="badge no">Not saved</span> {{ done.importError?.description }}
+              <span class="muted">–</span>
             }
           </dd>
-          @if (done.import) {
+          @if (done.person.knowledge; as knowledge) {
+            <dt>Text</dt>
+            <dd>{{ knowledge.length | number }} characters</dd>
+          }
+          @if (summaryLength(); as length) {
             <dt>Summary</dt>
-            <dd>
-              @if (summaryLength(); as length) {
-                <span class="badge yes">Saved</span> {{ length | number }} characters
-              } @else {
-                <span class="badge no">Missing</span> {{ done.import.summaryError?.description }}
-              }
-            </dd>
+            <dd>{{ length | number }} characters</dd>
           }
           <dt>Photo</dt>
           <dd>
             @if (done.person.hasImage) {
               <span class="badge yes">Saved</span>
+            } @else if (jobRunning()) {
+              <span class="muted">Comes with the import</span>
             } @else {
               <span class="badge no">None</span> upload one later
             }
           </dd>
           <dt>Names</dt>
           <dd>{{ acceptedNames(done.person) }}</dd>
-          <dt>S3 folder</dt>
+          <dt>Person ID</dt>
           <dd>
             <code class="object-key wide">{{ done.person.id }}</code>
           </dd>
         </dl>
       </div>
 
-      @if (done.import?.exceedsRecommendedLength) {
-        <p class="hint">The article is long, so summarizing it costs more.</p>
-      }
-
-      @if (done.import && !summaryLength()) {
+      @if (jobRunning()) {
         <p class="hint">
-          Without a summary the person can't be the daily puzzle. Try again now, or it is retried
-          when the backend restarts.
+          The article is imported in the background. You can close this dialog; the People table
+          shows the progress.
+        </p>
+      } @else if (job()?.status === 'Failed') {
+        <p class="hint">
+          {{ done.person.displayName }} stays in the catalog but can't be the daily puzzle until an
+          import succeeds.
         </p>
       }
 
@@ -72,14 +73,9 @@
       }
 
       <div class="actions">
-        @if (done.import && !summaryLength()) {
-          <button
-            type="button"
-            class="ghost"
-            [disabled]="summarizing()"
-            (click)="summarize(done.person.id)"
-          >
-            {{ summarizing() ? 'Summarizing…' : 'Retry summary' }}
+        @if (job()?.status === 'Failed') {
+          <button type="button" class="ghost" [disabled]="queuing()" (click)="retry(done.person)">
+            {{ queuing() ? 'Queuing…' : 'Retry import' }}
           </button>
         }
         <button type="button" class="primary" (click)="close()">Done</button>
@@ -94,7 +90,7 @@
 
       <p class="warning">
         This removes {{ current.displayName }} from the catalog, together with the article text, its
-        summary and photo stored in S3. It can't be undone.
+        summary and photo. It can't be undone.
       </p>
 
       @if (error(); as message) {
@@ -126,21 +122,27 @@
           <a class="article" [href]="current.wikipediaUrl" target="_blank" rel="noopener">{{
             current.wikipediaUrl
           }}</a>
-          @if (current.knowledge && !summaryLength()) {
+          @if (jobRunning() && job(); as running) {
+            <p class="summary-missing" aria-live="polite">
+              <span [class]="importBadge(running)">{{ importLabel(running) }}</span>
+              <span class="hint">{{ importDetail(running) }}</span>
+            </p>
+          } @else if (current.knowledge && !summaryLength()) {
             <p class="summary-missing">
               <span class="badge no">No summary</span>
               <span class="hint">Not playable until the article is summarized.</span>
-              <button
-                type="button"
-                class="button"
-                [disabled]="summarizing()"
-                (click)="summarize(current.id)"
-              >
-                {{ summarizing() ? 'Summarizing…' : 'Create summary' }}
+              <button type="button" class="button" [disabled]="queuing()" (click)="retry(current)">
+                {{ queuing() ? 'Queuing…' : 'Create summary' }}
               </button>
             </p>
-          } @else if (summarized()) {
-            <p class="hint ok">Summary created.</p>
+          } @else if (!current.knowledge && job()?.status === 'Failed') {
+            <p class="summary-missing">
+              <span class="badge no">Import failed</span>
+              <span class="hint">{{ job()?.error?.description }}</span>
+              <button type="button" class="button" [disabled]="queuing()" (click)="retry(current)">
+                {{ queuing() ? 'Queuing…' : 'Retry import' }}
+              </button>
+            </p>
           }
         } @else if (loading()) {
           <p class="muted">Loading…</p>
@@ -162,7 +164,9 @@
           } @else if (url().trim()) {
             <span class="hint bad">This is not a link to a Wikipedia article.</span>
           } @else {
-            <span class="hint">The article text, its summary and its photo are saved to S3.</span>
+            <span class="hint"
+              >The article text, its summary and its photo are imported in the background.</span
+            >
           }
         </label>
       }
@@ -260,7 +264,7 @@
         <button type="button" class="ghost" (click)="close()">Cancel</button>
         <button type="submit" class="primary" [disabled]="!canSave()">
           @if (saving()) {
-            {{ isEdit() ? 'Saving…' : 'Importing…' }}
+            {{ isEdit() ? 'Saving…' : 'Adding…' }}
           } @else {
             {{ isEdit() ? 'Save' : 'Add person' }}
           }

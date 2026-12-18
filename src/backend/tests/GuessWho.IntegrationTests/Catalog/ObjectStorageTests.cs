@@ -1,36 +1,20 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Amazon.S3;
 using GuessWho.Catalog.Application.Abstractions;
 using GuessWho.Catalog.Application.Persons;
 using GuessWho.Catalog.Domain.Persons;
-using GuessWho.Catalog.Infrastructure.Storage;
 using GuessWho.IntegrationTests.Infrastructure;
 using GuessWho.SharedKernel.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Testcontainers.Minio;
 
 namespace GuessWho.IntegrationTests.Catalog;
 
-/// <summary>Knowledge texts, summaries and photos in PostgreSQL, and the one-time move from S3.</summary>
+/// <summary>Knowledge texts, summaries and photos stored in PostgreSQL.</summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class ObjectStorageTests(ApiFactory factory) : IAsyncLifetime
+public sealed class ObjectStorageTests(ApiFactory factory) : IDisposable
 {
-    // MinIO no longer publishes images to Docker Hub; Chainguard's build is a maintained drop-in.
-    private const string MinioImage = "cgr.dev/chainguard/minio:latest";
-    private const string Bucket = "guesswho-import";
     private const string Persons = "/api/catalog/admin/persons";
-
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() },
-    };
-
-    private readonly MinioContainer _minio = new MinioBuilder(MinioImage).Build();
 
     private readonly HttpClient _admin = factory.CreateClient(Roles.Admin);
 
@@ -38,13 +22,7 @@ public sealed class ObjectStorageTests(ApiFactory factory) : IAsyncLifetime
 
     private IObjectStore Store => factory.Services.GetRequiredService<IObjectStore>();
 
-    public async ValueTask InitializeAsync() => await _minio.StartAsync();
-
-    public async ValueTask DisposeAsync()
-    {
-        _admin.Dispose();
-        await _minio.DisposeAsync();
-    }
+    public void Dispose() => _admin.Dispose();
 
     [Fact]
     public async Task Store_PutsOverwritesReadsAndDeletes()
@@ -88,60 +66,10 @@ public sealed class ObjectStorageTests(ApiFactory factory) : IAsyncLifetime
         }
     }
 
-    [Fact]
-    public async Task S3Import_OnStartup_CopiesMissingObjectsFromTheBucket()
-    {
-        // A person whose objects are still only in the old bucket: move them from PostgreSQL to MinIO.
-        var person = await CreatePersonAsync();
-        var keys = Keys(person);
-        using var s3 = S3ObjectStore.CreateClient(S3Settings());
-        var bucket = new S3ObjectStore(s3, Bucket);
-        await bucket.EnsureBucketExistsAsync(Ct);
-        var expected = new Dictionary<string, (byte[] Content, string ContentType)>();
-        foreach (var key in keys)
-        {
-            expected[key] = (await ReadAsync(Store, key))!.Value;
-            await PutAsync(bucket, key, expected[key].Content, expected[key].ContentType);
-            await Store.DeleteAsync(key, Ct);
-        }
-
-        // Starting the app with the import enabled brings them back.
-        await using (var importing = factory.WithWebHostBuilder(builder =>
-        {
-            var settings = S3Settings();
-            builder.UseSetting("Catalog:S3Import:Enabled", "true");
-            builder.UseSetting("Catalog:S3Import:ServiceUrl", settings.ServiceUrl);
-            builder.UseSetting("Catalog:S3Import:AccessKey", settings.AccessKey);
-            builder.UseSetting("Catalog:S3Import:SecretKey", settings.SecretKey);
-            builder.UseSetting("Catalog:S3Import:BucketName", Bucket);
-        }))
-        {
-            _ = importing.Services; // starts the host, which runs the import before serving
-        }
-
-        foreach (var key in keys)
-        {
-            var copied = (await ReadAsync(Store, key))!.Value;
-            copied.Content.ShouldBe(expected[key].Content);
-            copied.ContentType.ShouldBe(expected[key].ContentType);
-            (await s3.GetObjectMetadataAsync(Bucket, key, Ct)).HttpStatusCode.ShouldBe(HttpStatusCode.OK);
-        }
-    }
-
-    private S3Options S3Settings() => new()
-    {
-        ServiceUrl = _minio.GetConnectionString(),
-        AccessKey = _minio.GetAccessKey(),
-        SecretKey = _minio.GetSecretKey(),
-        BucketName = Bucket,
-    };
-
     private async Task<Person> CreatePersonAsync()
     {
-        var response = await _admin.PostAsJsonAsync(
-            Persons, new PersonInput("Storage Person", [], "en", $"Storage_{Guid.NewGuid():N}"), Json, Ct);
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var created = (await response.Content.ReadFromJsonAsync<PersonChangeResult>(Json, Ct))!;
+        var created = await AdminCatalog.CreatePersonAsync(
+            _admin, new PersonInput("Storage Person", [], "en", $"Storage_{Guid.NewGuid():N}"), Ct);
 
         await using var scope = factory.Services.CreateAsyncScope();
         return (await scope.ServiceProvider.GetRequiredService<IPersonRepository>().GetAsync(created.Person.Id, Ct))!;

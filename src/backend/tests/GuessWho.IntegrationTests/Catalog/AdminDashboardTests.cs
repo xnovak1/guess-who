@@ -41,10 +41,8 @@ public class AdminDashboardTests(ApiFactory factory)
 
     private async Task<PersonDetails> CreatePersonAsync(string name, params string[] aliases)
     {
-        var response = await _admin.PostAsJsonAsync(
-            "/api/catalog/admin/persons", new PersonInput(name, aliases, "en", $"Dash_{Guid.NewGuid():N}"), Json, Ct);
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return (await response.Content.ReadFromJsonAsync<PersonChangeResult>(Json, Ct))!.Person;
+        return (await AdminCatalog.CreatePersonAsync(
+            _admin, new PersonInput(name, aliases, "en", $"Dash_{Guid.NewGuid():N}"), Ct)).Person;
     }
 
     private async Task ScheduleAsync(DateOnly date, Guid personId) =>

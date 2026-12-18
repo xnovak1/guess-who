@@ -32,11 +32,7 @@ public sealed class AuthApiTests(ApiFactory factory) : IAsyncLifetime
 
         // A playable person, so there is a game today to merge.
         using var admin = factory.CreateClient(Roles.Admin);
-        (await admin.PostAsJsonAsync(
-            "/api/catalog/admin/persons",
-            new PersonInput("Auth Test Person", [], "en", $"Auth_Test_{Guid.NewGuid():N}"),
-            Json,
-            Ct)).EnsureSuccessStatusCode();
+        await AdminCatalog.CreatePersonAsync(admin, new PersonInput("Auth Test Person", [], "en", $"Auth_Test_{Guid.NewGuid():N}"), Ct);
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

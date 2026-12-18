@@ -5,7 +5,7 @@ import {
   AdminOverview,
   GameDayRow,
   GameFilter,
-  KnowledgeSummaryResult,
+  ImportJob,
   PageQuery,
   PagedResult,
   PersonChangeResult,
@@ -21,6 +21,7 @@ import {
 
 const DASHBOARD = '/api/catalog/admin/dashboard';
 const PERSONS = '/api/catalog/admin/persons';
+export const IMPORT_JOBS = '/api/catalog/admin/import-jobs';
 
 type QueryValue = string | number | boolean | null | undefined;
 
@@ -103,7 +104,7 @@ export class AdminApi {
     return this.http.get<PersonDetails>(`${PERSONS}/${personId}`);
   }
 
-  /** Adds a person and stores the article text and its lead photo in object storage. */
+  /** Adds a person and queues the import of the article text, its summary and its lead photo. */
   addFromWikipedia(input: PersonFromWikipediaInput): Observable<PersonChangeResult> {
     return this.http.post<PersonChangeResult>(`${PERSONS}/from-wikipedia`, input);
   }
@@ -112,12 +113,18 @@ export class AdminApi {
     return this.http.put<PersonChangeResult>(`${PERSONS}/${personId}`, input);
   }
 
-  /** Summarizes the stored article again, e.g. after the summarizer failed. */
-  summarize(personId: string): Observable<KnowledgeSummaryResult> {
-    return this.http.post<KnowledgeSummaryResult>(
-      `${PERSONS}/${personId}/knowledge/summarize`,
-      null,
-    );
+  /** Queues summarizing the stored article again, e.g. after the summarizer failed. */
+  summarize(personId: string): Observable<ImportJob> {
+    return this.http.post<ImportJob>(`${PERSONS}/${personId}/knowledge/summarize`, null);
+  }
+
+  getImportJob(jobId: string): Observable<ImportJob> {
+    return this.http.get<ImportJob>(`${IMPORT_JOBS}/${jobId}`);
+  }
+
+  /** Queues downloading the latest article revision and summarizing it. */
+  refresh(personId: string): Observable<ImportJob> {
+    return this.http.post<ImportJob>(`${PERSONS}/${personId}/knowledge/refresh`, null);
   }
 
   /** Removes the person with their stored article text, summary and photo; refused for people ever scheduled. */

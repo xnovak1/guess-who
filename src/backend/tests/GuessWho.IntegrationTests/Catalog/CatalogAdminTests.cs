@@ -2,11 +2,16 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net.ServerSentEvents;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using GuessWho.Catalog.Application.Abstractions;
+using GuessWho.Catalog.Application.Imports;
 using GuessWho.Catalog.Application.Persons;
 using GuessWho.Catalog.Application.Puzzles;
 using GuessWho.Catalog.Contracts;
+using GuessWho.Catalog.Domain.Imports;
+using GuessWho.Catalog.Domain.Persons;
 using GuessWho.IntegrationTests.Infrastructure;
 using GuessWho.SharedKernel.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
@@ -38,12 +43,18 @@ public class CatalogAdminTests(ApiFactory factory)
 
     private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    private async Task<PersonChangeResult> CreatePersonAsync(string? title = null, string name = "Test Person")
+    /// <summary>Creates a person and waits for their background import to finish.</summary>
+    private Task<PersonChangeResult> CreatePersonAsync(string? title = null, string name = "Test Person") =>
+        AdminCatalog.CreatePersonAsync(_admin, new PersonInput(name, ["Alias"], "en", title ?? UniqueTitle()), Ct);
+
+    /// <summary>Posts to an endpoint that queues a job, checks it is accepted and waits for the job to finish.</summary>
+    private async Task<ImportJobDetails> QueueAndWaitAsync(string url)
     {
-        var response = await _admin.PostAsJsonAsync(
-            Persons, new PersonInput(name, ["Alias"], "en", title ?? UniqueTitle()), Json, Ct);
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        return (await response.Content.ReadFromJsonAsync<PersonChangeResult>(Json, Ct))!;
+        var response = await _admin.PostAsync(new Uri(url, UriKind.Relative), null, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        var job = (await response.Content.ReadFromJsonAsync<ImportJobDetails>(Json, Ct))!;
+        response.Headers.Location!.ToString().ShouldBe($"{AdminCatalog.ImportJobs}/{job.Id}");
+        return await AdminCatalog.WaitForJobAsync(_admin, job.Id, Ct);
     }
 
     private static async Task<string?> ProblemCodeAsync(HttpResponseMessage response)
@@ -76,9 +87,9 @@ public class CatalogAdminTests(ApiFactory factory)
         created.Person.HasImage.ShouldBeTrue();
         created.Person.Knowledge!.RevisionId.ShouldBe(100);
         created.Person.Summary!.RevisionId.ShouldBe(100);
-        created.Import!.ImageImported.ShouldBeTrue();
-        created.Import.SummaryError.ShouldBeNull();
-        created.ImportError.ShouldBeNull();
+        created.Import!.Status.ShouldBe(ImportJobStatus.Succeeded);
+        created.Import.Error.ShouldBeNull();
+        created.Person.Import.ShouldBe(created.Import);
 
         var knowledge = await _admin.GetStringAsync(new Uri($"{Persons}/{created.Person.Id}/knowledge", UriKind.Relative), Ct);
         knowledge.ShouldBe(StubWikipediaClient.ArticleText(title, 100));
@@ -110,11 +121,12 @@ public class CatalogAdminTests(ApiFactory factory)
             $"{Persons}/from-wikipedia", new PersonFromWikipediaInput(url, "Wiki Person", ["W. Person"]), Json, Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var created = (await response.Content.ReadFromJsonAsync<PersonChangeResult>(Json, Ct))!;
+        var created = await AdminCatalog.WaitForImportAsync(
+            _admin, (await response.Content.ReadFromJsonAsync<PersonChangeResult>(Json, Ct))!, Ct);
         created.Person.WikipediaTitle.ShouldBe(title);
         created.Person.Aliases.ShouldBe(["W. Person"]);
         created.Person.IsPlayable.ShouldBeTrue();
-        created.Import!.ImageImported.ShouldBeTrue();
+        created.Person.HasImage.ShouldBeTrue();
         (await _admin.GetStringAsync(new Uri($"{Persons}/{created.Person.Id}/knowledge", UriKind.Relative), Ct))
             .ShouldBe(StubWikipediaClient.ArticleText(title, 100));
 
@@ -146,7 +158,8 @@ public class CatalogAdminTests(ApiFactory factory)
         var created = await CreatePersonAsync(title);
 
         created.Person.IsPlayable.ShouldBeFalse();
-        created.ImportError!.Code.ShouldBe("wikipedia.article_not_found");
+        created.Import!.Status.ShouldBe(ImportJobStatus.Failed);
+        created.Import.Error!.Code.ShouldBe("wikipedia.article_not_found");
         (await _admin.GetAsync(new Uri($"{Persons}/{created.Person.Id}", UriKind.Relative), Ct))
             .StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -159,27 +172,26 @@ public class CatalogAdminTests(ApiFactory factory)
 
         var created = await CreatePersonAsync(name: name);
 
-        created.ImportError.ShouldBeNull();
-        created.Import!.SummaryError!.Code.ShouldBe("knowledge_summary.timeout");
+        created.Import!.Status.ShouldBe(ImportJobStatus.Failed);
+        created.Import.Error!.Code.ShouldBe("knowledge_summary.timeout");
         created.Person.Knowledge.ShouldNotBeNull();
         created.Person.Summary.ShouldBeNull();
         created.Person.IsPlayable.ShouldBeFalse();
         (await _admin.GetAsync(new Uri($"{Persons}/{created.Person.Id}/knowledge/summary", UriKind.Relative), Ct))
             .StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
-        var failed = await _admin.PostAsync(
-            new Uri($"{Persons}/{created.Person.Id}/knowledge/summarize", UriKind.Relative), null, Ct);
-        (await ProblemCodeAsync(failed)).ShouldBe("knowledge_summary.timeout");
+        var failed = await QueueAndWaitAsync($"{Persons}/{created.Person.Id}/knowledge/summarize");
+        failed.Kind.ShouldBe(ImportJobKind.Summarize);
+        failed.Error!.Code.ShouldBe("knowledge_summary.timeout");
 
         factory.Summarizer.SetFailing(name, false);
-        var summarize = await _admin.PostAsync(
-            new Uri($"{Persons}/{created.Person.Id}/knowledge/summarize", UriKind.Relative), null, Ct);
+        var summarize = await QueueAndWaitAsync($"{Persons}/{created.Person.Id}/knowledge/summarize");
 
-        summarize.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await summarize.Content.ReadFromJsonAsync<KnowledgeSummaryResult>(Json, Ct))!.RevisionId.ShouldBe(100);
+        summarize.Status.ShouldBe(ImportJobStatus.Succeeded);
         var person = (await _admin.GetFromJsonAsync<PersonDetails>($"{Persons}/{created.Person.Id}", Json, Ct))!;
-        person.Summary.ShouldNotBeNull();
+        person.Summary!.RevisionId.ShouldBe(100);
         person.IsPlayable.ShouldBeTrue();
+        person.Import!.Id.ShouldBe(summarize.Id);
     }
 
     [Fact]
@@ -189,11 +201,12 @@ public class CatalogAdminTests(ApiFactory factory)
         var created = await CreatePersonAsync(title);
         factory.Wikipedia.SetRevision(title, 101);
 
-        var refresh = await _admin.PostAsync(
-            new Uri($"{Persons}/{created.Person.Id}/knowledge/refresh", UriKind.Relative), null, Ct);
+        var refresh = await QueueAndWaitAsync($"{Persons}/{created.Person.Id}/knowledge/refresh");
 
-        refresh.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await refresh.Content.ReadFromJsonAsync<KnowledgeImportResult>(Json, Ct))!.RevisionId.ShouldBe(101);
+        refresh.Kind.ShouldBe(ImportJobKind.Import);
+        refresh.Status.ShouldBe(ImportJobStatus.Succeeded);
+        (await _admin.GetFromJsonAsync<PersonDetails>($"{Persons}/{created.Person.Id}", Json, Ct))!
+            .Knowledge!.RevisionId.ShouldBe(101);
         (await _admin.GetStringAsync(new Uri($"{Persons}/{created.Person.Id}/knowledge", UriKind.Relative), Ct))
             .ShouldBe(StubWikipediaClient.ArticleText(title, 101));
     }
@@ -275,8 +288,7 @@ public class CatalogAdminTests(ApiFactory factory)
         (await _admin.PutAsJsonAsync(
             $"{Persons}/{id}", new PersonInput("Renamed Person", ["Alias"], "en", created.Person.WikipediaTitle), Json, Ct))
             .EnsureSuccessStatusCode();
-        (await _admin.PostAsync(new Uri($"{Persons}/{id}/knowledge/summarize", UriKind.Relative), null, Ct))
-            .EnsureSuccessStatusCode();
+        (await QueueAndWaitAsync($"{Persons}/{id}/knowledge/summarize")).Status.ShouldBe(ImportJobStatus.Succeeded);
         byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 4, 5, 6];
         using (var photo = new ByteArrayContent(jpeg))
         {
@@ -350,4 +362,140 @@ public class CatalogAdminTests(ApiFactory factory)
         (await _admin.GetAsync(new Uri($"{Persons}/{created.Person.Id}", UriKind.Relative), Ct))
             .StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task CreatePerson_AnswersBeforeTheImport_WhichRunsInTheBackground()
+    {
+        var title = UniqueTitle();
+        var name = $"Slow {Guid.NewGuid():N}";
+        var held = factory.Wikipedia.Hold(title);
+
+        var response = await _admin.PostAsJsonAsync(Persons, new PersonInput(name, [], "en", title), Json, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var created = (await response.Content.ReadFromJsonAsync<PersonChangeResult>(Json, Ct))!;
+        created.Import!.Kind.ShouldBe(ImportJobKind.Import);
+        created.Import.Status.ShouldBe(ImportJobStatus.Queued);
+        created.Person.IsPlayable.ShouldBeFalse();
+
+        var row = await OverviewRowAsync(name);
+        row.Import!.Status.ShouldBeOneOf(ImportJobStatus.Queued, ImportJobStatus.Running);
+
+        held.SetResult();
+        var done = await AdminCatalog.WaitForImportAsync(_admin, created, Ct);
+
+        done.Import!.Status.ShouldBe(ImportJobStatus.Succeeded);
+        done.Import.Attempts.ShouldBe(1);
+        done.Person.IsPlayable.ShouldBeTrue();
+        (await OverviewRowAsync(name)).Import!.Status.ShouldBe(ImportJobStatus.Succeeded);
+    }
+
+    [Fact]
+    public async Task ImportEvents_StreamEveryStatusChange_AsServerSentEvents()
+    {
+        var title = UniqueTitle();
+        using var events = await _admin.GetAsync(
+            new Uri($"{AdminCatalog.ImportJobs}/events", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, Ct);
+        events.StatusCode.ShouldBe(HttpStatusCode.OK);
+        events.Content.Headers.ContentType!.MediaType.ShouldBe("text/event-stream");
+        events.Headers.CacheControl!.NoCache.ShouldBeTrue();
+
+        var created = await AdminCatalog.CreatePersonAsync(_admin, new PersonInput("Streamed Person", [], "en", title), Ct);
+
+        // Other tests run at the same time; keep only this job's events.
+        var received = new List<ImportJobDetails>();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        await using var stream = await events.Content.ReadAsStreamAsync(Ct);
+        await foreach (var item in SseParser.Create(stream).EnumerateAsync(timeout.Token))
+        {
+            item.EventType.ShouldBe("import");
+            var update = JsonSerializer.Deserialize<ImportJobDetails>(item.Data, Json)!;
+            if (update.Id == created.Import!.Id)
+            {
+                received.Add(update);
+            }
+
+            if (update.Id == created.Import.Id && update.Status == ImportJobStatus.Succeeded)
+            {
+                break;
+            }
+        }
+
+        received.Select(u => u.Status).ShouldBe([ImportJobStatus.Queued, ImportJobStatus.Running, ImportJobStatus.Succeeded]);
+        received.ShouldAllBe(u => u.PersonId == created.Person.Id && u.Kind == ImportJobKind.Import);
+    }
+
+    [Fact]
+    public async Task ImportEvents_RequireTheAdminRole()
+    {
+        using var user = factory.CreateClient(Roles.User);
+
+        var response = await user.GetAsync(new Uri($"{AdminCatalog.ImportJobs}/events", UriKind.Relative), Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task ImportJobs_SurviveARestart_AJobLeftRunningRunsAgain()
+    {
+        // A job that was running when the process stopped: stored as running, never finished.
+        var person = Person.Create("Interrupted Person", [], WikipediaArticle.Create("en", UniqueTitle()).Value).Value;
+        var job = PersonImportJob.Create(person.Id, ImportJobKind.Import, DateTimeOffset.UtcNow);
+        job.Start(DateTimeOffset.UtcNow);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<IPersonRepository>().Add(person);
+            scope.ServiceProvider.GetRequiredService<IImportJobRepository>().Add(job);
+            await scope.ServiceProvider.GetRequiredService<ICatalogUnitOfWork>().SaveChangesAsync(Ct);
+        }
+
+        // A new app process on the same database picks it up on startup.
+        await using var restarted = factory.WithWebHostBuilder(_ => { });
+        using var admin = ApiFactory.CreateClientFor(restarted, Roles.Admin);
+        var finished = await AdminCatalog.WaitForJobAsync(admin, job.Id, Ct);
+
+        finished.Status.ShouldBe(ImportJobStatus.Succeeded);
+        finished.Attempts.ShouldBe(2);
+        (await admin.GetFromJsonAsync<PersonDetails>($"{Persons}/{person.Id}", Json, Ct))!.IsPlayable.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task UpdatePerson_WithANewArticle_QueuesAnImportOfIt()
+    {
+        var created = await CreatePersonAsync();
+        var newTitle = UniqueTitle();
+        factory.Wikipedia.SetRevision(newTitle, 205);
+
+        var response = await _admin.PutAsJsonAsync(
+            $"{Persons}/{created.Person.Id}", new PersonInput("Moved Person", [], "en", newTitle), Json, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var updated = await AdminCatalog.WaitForImportAsync(
+            _admin, (await response.Content.ReadFromJsonAsync<PersonChangeResult>(Json, Ct))!, Ct);
+        updated.Import!.Status.ShouldBe(ImportJobStatus.Succeeded);
+        updated.Person.Knowledge!.RevisionId.ShouldBe(205);
+        updated.Person.IsPlayable.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ImportJob_UnknownId_IsNotFound()
+    {
+        var response = await _admin.GetAsync(new Uri($"{AdminCatalog.ImportJobs}/{Guid.NewGuid()}", UriKind.Relative), Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ProblemCodeAsync(response)).ShouldBe("import_job.not_found");
+    }
+
+    /// <summary>The person's row in the dashboard's people table.</summary>
+    private async Task<OverviewRow> OverviewRowAsync(string uniqueName)
+    {
+        var page = await _admin.GetFromJsonAsync<OverviewPage>(
+            $"/api/catalog/admin/dashboard/persons?search={Uri.EscapeDataString(uniqueName)}", Json, Ct);
+        return page!.Items.ShouldHaveSingleItem();
+    }
+
+    private sealed record OverviewPage(List<OverviewRow> Items, int Total);
+
+    private sealed record OverviewRow(Guid Id, string DisplayName, ImportJobDetails? Import);
 }

@@ -1,5 +1,6 @@
 using GuessWho.Catalog.Application.Abstractions;
 using GuessWho.Catalog.Application.Persons;
+using GuessWho.Catalog.Domain.Imports;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.Catalog.Domain.Puzzles;
 using GuessWho.SharedKernel;
@@ -17,7 +18,7 @@ public class PersonCommandsTests
         new(name, ["Madame Curie"], "en", title, isActive);
 
     [Fact]
-    public async Task Create_AddsPersonAndImportsKnowledge()
+    public async Task Create_SavesPersonAndQueuedImportTogether_WithoutWaitingForTheImport()
     {
         _context.ArticleReturns("# Marie Curie\n", revisionId: 5);
 
@@ -29,23 +30,47 @@ public class PersonCommandsTests
         result.Value.Person.DisplayName.ShouldBe("Marie Curie");
         result.Value.Person.Aliases.ShouldBe(["Madame Curie"]);
         result.Value.Person.WikipediaUrl.ShouldBe("https://en.wikipedia.org/wiki/Marie_Curie");
-        result.Value.Person.IsPlayable.ShouldBeTrue();
-        result.Value.Person.Knowledge!.RevisionId.ShouldBe(5);
-        result.Value.ImportError.ShouldBeNull();
+        result.Value.Person.IsPlayable.ShouldBeFalse();
+        result.Value.Person.Knowledge.ShouldBeNull();
+
+        var job = _context.ImportJobs.Items.ShouldHaveSingleItem();
+        result.Value.Import!.Id.ShouldBe(job.Id);
+        result.Value.Import.Kind.ShouldBe(ImportJobKind.Import);
+        result.Value.Import.Status.ShouldBe(ImportJobStatus.Queued);
+        result.Value.Person.Import.ShouldBe(result.Value.Import);
+        _context.UnitOfWork.SaveCount.ShouldBe(1);
+        _context.Dispatcher.Dispatched.ShouldBe([job.Id]);
+        await _context.Wikipedia.DidNotReceive().GetArticleAsync(Arg.Any<WikipediaArticle>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Create_WhenImportFails_KeepsPersonAndReportsImportError()
+    public async Task Create_QueuedImport_ImportsKnowledgeWhenTheWorkerRunsIt()
+    {
+        _context.ArticleReturns("# Marie Curie\n", revisionId: 5);
+        await _context.PersonCommands.CreateAsync(Input(), Ct);
+
+        await _context.RunDispatchedJobsAsync(Ct);
+
+        var person = _context.Persons.Items.ShouldHaveSingleItem();
+        person.IsPlayable.ShouldBeTrue();
+        person.Knowledge!.RevisionId.ShouldBe(5);
+        _context.ImportJobs.Items.ShouldHaveSingleItem().Status.ShouldBe(ImportJobStatus.Succeeded);
+    }
+
+    [Fact]
+    public async Task Create_WhenImportFails_KeepsPersonAndRecordsTheErrorOnTheJob()
     {
         _context.Wikipedia.GetArticleAsync(Arg.Any<WikipediaArticle>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<WikipediaArticleContent>(WikipediaErrors.Unavailable));
 
         var result = await _context.PersonCommands.CreateAsync(Input(), Ct);
+        await _context.RunDispatchedJobsAsync(Ct);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.Person.IsPlayable.ShouldBeFalse();
-        result.Value.ImportError.ShouldBe(WikipediaErrors.Unavailable);
-        _context.Persons.Items.ShouldHaveSingleItem();
+        _context.Persons.Items.ShouldHaveSingleItem().IsPlayable.ShouldBeFalse();
+        var job = _context.ImportJobs.Items.ShouldHaveSingleItem();
+        job.Status.ShouldBe(ImportJobStatus.Failed);
+        job.ErrorCode.ShouldBe(WikipediaErrors.Unavailable.Code);
     }
 
     [Fact]
@@ -63,13 +88,14 @@ public class PersonCommandsTests
 
         var result = await _context.PersonCommands.CreateFromWikipediaAsync(
             new PersonFromWikipediaInput("https://en.wikipedia.org/wiki/Prince_(musician)", null, ["Prince Rogers Nelson"]), Ct);
+        await _context.RunDispatchedJobsAsync(Ct);
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Person.DisplayName.ShouldBe("Prince");
         result.Value.Person.Aliases.ShouldBe(["Prince Rogers Nelson"]);
         result.Value.Person.WikipediaLanguage.ShouldBe("en");
         result.Value.Person.WikipediaTitle.ShouldBe("Prince_(musician)");
-        result.Value.Person.Knowledge!.RevisionId.ShouldBe(7);
+        _context.Persons.Items.ShouldHaveSingleItem().Knowledge!.RevisionId.ShouldBe(7);
     }
 
     [Fact]
@@ -108,6 +134,8 @@ public class PersonCommandsTests
         result.Value.Person.DisplayName.ShouldBe("Marie Skłodowska-Curie");
         result.Value.Person.IsActive.ShouldBeFalse();
         result.Value.Person.Knowledge.ShouldNotBeNull();
+        result.Value.Import.ShouldBeNull();
+        _context.Dispatcher.Dispatched.ShouldBeEmpty();
         await _context.Wikipedia.DidNotReceive().GetArticleAsync(Arg.Any<WikipediaArticle>(), Arg.Any<CancellationToken>());
     }
 
@@ -121,10 +149,57 @@ public class PersonCommandsTests
 
         var result = await _context.PersonCommands.UpdateAsync(person.Id, Input("Pierre Curie", "Pierre_Curie"), Ct);
 
-        result.Value.Person.Knowledge!.RevisionId.ShouldBe(9);
-        result.Value.Person.Summary!.RevisionId.ShouldBe(9);
+        result.Value.Person.Knowledge.ShouldBeNull();
+        result.Value.Import!.Status.ShouldBe(ImportJobStatus.Queued);
         _context.Storage.Deleted.ShouldContain(staleKey);
         _context.Storage.Deleted.ShouldContain(staleSummaryKey);
+
+        await _context.RunDispatchedJobsAsync(Ct);
+
+        person.Knowledge!.RevisionId.ShouldBe(9);
+        person.Summary!.RevisionId.ShouldBe(9);
+    }
+
+    [Fact]
+    public async Task QueueImport_ReusesAJobStillQueuedForTheSameWork()
+    {
+        var person = _context.AddPerson();
+
+        var first = await _context.PersonCommands.QueueImportAsync(person.Id, ImportJobKind.Import, Ct);
+        var again = await _context.PersonCommands.QueueImportAsync(person.Id, ImportJobKind.Import, Ct);
+        var summary = await _context.PersonCommands.QueueImportAsync(person.Id, ImportJobKind.Summarize, Ct);
+
+        again.Value.Id.ShouldBe(first.Value.Id);
+        summary.Value.Id.ShouldBe(first.Value.Id, "a queued import summarizes too");
+        _context.ImportJobs.Items.ShouldHaveSingleItem();
+        _context.Dispatcher.Dispatched.ShouldBe([first.Value.Id]);
+    }
+
+    [Fact]
+    public async Task QueueImport_AddsANewJobWhenTheQueuedOneDoesLessOrAlreadyRuns()
+    {
+        var person = _context.AddPerson();
+
+        var summary = await _context.PersonCommands.QueueImportAsync(person.Id, ImportJobKind.Summarize, Ct);
+        var import = await _context.PersonCommands.QueueImportAsync(person.Id, ImportJobKind.Import, Ct);
+        await _context.ImportJobs.TryClaimAsync(import.Value.Id, CatalogTestContext.Now, Ct);
+        var importAgain = await _context.PersonCommands.QueueImportAsync(person.Id, ImportJobKind.Import, Ct);
+
+        import.Value.Id.ShouldNotBe(summary.Value.Id);
+        importAgain.Value.Id.ShouldNotBe(import.Value.Id);
+        _context.Dispatcher.Dispatched.ShouldBe([summary.Value.Id, import.Value.Id, importAgain.Value.Id]);
+    }
+
+    [Fact]
+    public async Task QueueImport_RejectsUnknownPeopleAndSummariesWithoutAnArticle()
+    {
+        var person = _context.AddPerson(playable: false);
+
+        (await _context.PersonCommands.QueueImportAsync(Guid.NewGuid(), ImportJobKind.Import, Ct))
+            .Error.ShouldBe(PersonErrors.NotFound);
+        (await _context.PersonCommands.QueueImportAsync(person.Id, ImportJobKind.Summarize, Ct))
+            .Error.ShouldBe(PersonErrors.KnowledgeMissing);
+        _context.ImportJobs.Items.ShouldBeEmpty();
     }
 
     [Fact]

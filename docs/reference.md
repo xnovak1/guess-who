@@ -75,11 +75,10 @@ docker compose -f deploy/docker-compose.yml up -d --build
 Then open `http://<host>:8080` (or your `HTTP_PORT`).
 
 - **Configuration:** everything comes from `deploy/.env`; see `deploy/.env.example` for every setting. The compose file maps them to the backend's settings (`AnswerEngine__*`, `Catalog__Summarizer__*`, `Identity__Admin__*`, …).
-- **First start:** migrations run automatically, the admin account is created (when `ADMIN_PASSWORD` is set), and the bundled famous people are imported from Wikipedia (`SEED_CATALOG`). The import takes a minute or two.
+- **First start:** migrations run automatically, the admin account is created (when `ADMIN_PASSWORD` is set), and the bundled famous people are added (`SEED_CATALOG`). The [background import queue](#background-imports) then downloads and summarizes them, which takes a minute or two.
 - **Data:** the volume `db-data` holds the database. `data-protection-keys` holds the keys of the sign-in and antiforgery cookies, so restarts do not sign anyone out.
 - **HTTPS:** nginx speaks plain HTTP. Put a TLS-terminating proxy or load balancer in front; nginx passes its `X-Forwarded-Proto` on, so cookies are marked `Secure`. Client IPs for rate limiting come from `X-Forwarded-For`.
-- **nginx:** sends a strict Content-Security-Policy and other security headers, caches hashed assets for a year and `index.html` never, and serves deep links like `/account/stats`.
-- **Upgrading from a version that used S3:** see [Moving existing data from S3](#moving-existing-data-from-s3).
+- **nginx:** sends a strict Content-Security-Policy and other security headers, caches hashed assets for a year and `index.html` never, and serves deep links like `/account/stats`. The import status stream (`/api/catalog/admin/import-jobs/events`) has a location of its own with response buffering off, so each server-sent event reaches the browser at once.
 
 ## Observability (Grafana)
 
@@ -182,20 +181,22 @@ To compare models on accuracy, latency and cost, run the opt-in performance test
 
 ## Catalog (famous people)
 
-- Each person links to an English (or other language) Wikipedia article. On create and on refresh, the backend downloads the article through the MediaWiki REST API. It turns the article into plain text: infobox facts first, then the sections, with references, navboxes, media and bibliography removed. The text is stored as `knowledge/{personId}/{revisionId}.txt` (see [Catalog storage](#catalog-storage)). Right after, the knowledge summarizer turns it into a compact JSON fact sheet, stored as `knowledge/{personId}/{revisionId}.summary.json`. The summary is the only source of truth for answers, and a person is playable only once it exists. People without a photo get the Wikipedia lead image, stored under `images/{personId}/…`.
-- In the admin dashboard's **People** tab, **Add person** takes a pasted Wikipedia link (desktop or mobile, any language edition). The display name defaults to the article title without its disambiguation suffix (`Prince_(musician)` becomes "Prince"). Admins can list other accepted names, and can change them later by clicking a person's name. The same dialog makes a person inactive or deletes them, after a confirmation. Deleting also removes their article text, summary and photo. People who have been scheduled as a daily puzzle cannot be deleted, because the game history refers to them; make them inactive instead. A guess counts as correct when it matches any accepted name, ignoring case. The same article cannot be added twice.
-- In Development, the backend seeds the 30 people listed in `Catalog.Infrastructure/Seeding/persons.json` in the background on startup (`Catalog:Seed:Enabled`).
+- Each person links to an English (or other language) Wikipedia article. Creating a person (or changing their article) and refreshing their knowledge queue a [background import](#background-imports); the request answers at once. The import downloads the article through the MediaWiki REST API. It turns the article into plain text: infobox facts first, then the sections, with references, navboxes, media and bibliography removed. The text is stored as `knowledge/{personId}/{revisionId}.txt` (see [Catalog storage](#catalog-storage)). Right after, the knowledge summarizer turns it into a compact JSON fact sheet, stored as `knowledge/{personId}/{revisionId}.summary.json`. The summary is the only source of truth for answers, and a person is playable only once it exists. People without a photo get the Wikipedia lead image, stored under `images/{personId}/…`.
+- In the admin dashboard's **People** tab, **Add person** takes a pasted Wikipedia link (desktop or mobile, any language edition). The dialog confirms at once and follows the import live; the table's **Import** column shows every person's latest job (*Queued*, *Importing…*, *Imported*, or *Failed* with the reason and a **Retry** button). The display name defaults to the article title without its disambiguation suffix (`Prince_(musician)` becomes "Prince"). Admins can list other accepted names, and can change them later by clicking a person's name. The same dialog makes a person inactive or deletes them, after a confirmation. Deleting also removes their article text, summary and photo. People who have been scheduled as a daily puzzle cannot be deleted, because the game history refers to them; make them inactive instead. A guess counts as correct when it matches any accepted name, ignoring case. The same article cannot be added twice.
+- In Development, the backend seeds the 30 people listed in `Catalog.Infrastructure/Seeding/persons.json` on startup (`Catalog:Seed:Enabled`) and queues their imports.
 - Each UTC day has one puzzle. A day without a scheduled person gets one chosen and stored on first access: people never used before come first, then those used longest ago.
 - Admin API (`Admin` role), under `/api/catalog/admin`:
 
 | Method & path | Purpose |
 |---|---|
-| `GET/POST /persons`, `GET/PUT/DELETE /persons/{id}` | Manage people (name, aliases, Wikipedia language + title, active) |
-| `POST /persons/from-wikipedia` | Add a person from an article link (`wikipediaUrl`, optional `displayName`, `aliases`); stores the article text and lead photo |
+| `GET/POST /persons`, `GET/PUT/DELETE /persons/{id}` | Manage people (name, aliases, Wikipedia language + title, active). Creating, or changing the article, answers with `{ person, import }`, where `import` is the queued job. `GET /persons/{id}` includes the latest job |
+| `POST /persons/from-wikipedia` | Add a person from an article link (`wikipediaUrl`, optional `displayName`, `aliases`); `201 Created` at once, with the queued import job |
 | `PUT /persons/{id}/image` | Upload a photo (raw body, `image/jpeg`, `image/png` or `image/webp`) |
 | `GET /persons/{id}/image`, `GET /persons/{id}/knowledge`, `GET /persons/{id}/knowledge/summary` | Inspect stored photo / knowledge text / knowledge summary |
-| `POST /persons/{id}/knowledge/refresh` | Re-import the latest Wikipedia revision and summarize it |
-| `POST /persons/{id}/knowledge/summarize` | Summarize the stored article again (e.g. after a failure or a template change) |
+| `POST /persons/{id}/knowledge/refresh` | Queue re-importing the latest Wikipedia revision and summarizing it; `202 Accepted` with the job |
+| `POST /persons/{id}/knowledge/summarize` | Queue summarizing the stored article again (e.g. after a failure or a template change); `202 Accepted` with the job |
+| `GET /import-jobs/{id}` | One import job: `kind` (`Import`/`Summarize`), `status` (`Queued`/`Running`/`Succeeded`/`Failed`), `attempts`, `error`, timestamps |
+| `GET /import-jobs/events` | Server-sent events: an `import` event (the job as JSON) each time a job is queued, starts or finishes, and an empty `heartbeat` every 20 s |
 | `GET /puzzles?from=&to=`, `PUT /puzzles/{yyyy-MM-dd}` | View / set the schedule (future days; today only before it is resolved) |
 
 Schema changes use EF Core migrations per module:
@@ -206,9 +207,29 @@ dotnet ef migrations add <Name> --project src/backend/Modules/Catalog/GuessWho.C
 
 The backend applies migrations on startup; turn this off with `Database:MigrateOnStartup=false`.
 
+### Background imports
+
+Downloading an article and summarizing it can take minutes with a real LLM, so it never runs inside a request. Each piece of work is a **job** stored in PostgreSQL, so a job survives restarts:
+
+| Column of `catalog.person_import_jobs` | Meaning |
+|---|---|
+| `id`, `person_id` | The job and its person; deleting the person deletes their jobs (`ON DELETE CASCADE`) |
+| `kind` | `Import` (download the article, and the lead photo of a person without one, then summarize) or `Summarize` (summarize the stored article again) |
+| `status` | `Queued` → `Running` → `Succeeded` or `Failed` |
+| `attempts`, `error_code`, `error_description`, `created_at`, `started_at`, `finished_at` | Progress and outcome |
+
+How a job runs:
+
+1. **Queue.** The API saves the job in the same transaction as the change that needs it (for example the new person), then hands its id to an in-process `Channel<Guid>` and answers. A job still queued for the same work is reused instead of adding another; a queued `Import` also covers a `Summarize`.
+2. **Run.** The `ImportWorker` hosted service reads the channel with `Catalog:Imports:Workers` (2) loops. A worker claims a job with one atomic `UPDATE … SET status = 'Running' WHERE status = 'Queued'`, so a job never runs twice at once, then runs it and stores the outcome. An import whose article was stored but whose summary failed counts as failed: the person is not playable yet.
+3. **Recover.** On startup the worker puts jobs left `Running` by a stopped process back to `Queued` and picks up every queued job. With `Catalog:Summarizer:BackfillOnStartup` it also queues a summary for each stored article without one. Every `Catalog:Imports:SweepInterval` (1 minute) it reads the queued jobs from the database again, in case one never reached the channel.
+4. **Report.** Each change of a job is published to the admins' server-sent events stream. The People table and the add dialog update their import status from it, reload the row's other columns when a job finishes, and reload everything after the stream reconnects.
+
+Failed jobs are not retried automatically; **Retry** in the People table (or `refresh` / `summarize`) queues a new one. The channel and the event stream are per process: with several backend instances, each runs the jobs it reads from the shared table, but an admin sees live updates only from the instance their stream is connected to (the sweep and a reload still show the truth).
+
 ### Catalog storage
 
-Article texts, summaries and photos are stored in PostgreSQL, in `catalog.stored_objects` (about 20 MB for the whole catalog), behind the same `IObjectStore` interface the app used for S3:
+Article texts, summaries and photos are stored in PostgreSQL, in `catalog.stored_objects` (about 20 MB for the whole catalog), behind the `IObjectStore` interface:
 
 | Column | Meaning |
 |---|---|
@@ -218,18 +239,6 @@ Article texts, summaries and photos are stored in PostgreSQL, in `catalog.stored
 | `content_type`, `size_bytes`, `updated_at` | Metadata |
 
 The objects are read through their own connection pool, separate from EF Core, so storing one never saves other pending changes. Players rarely cause a read: the [catalog cache](#caching) serves the day's summary and photo from memory.
-
-#### Moving existing data from S3
-
-Versions before this one kept these objects in an S3-compatible bucket. To move them once:
-
-1. In `deploy/.env`, set `S3_IMPORT_ENABLED=true` and the old bucket's `S3_SERVICE_URL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_REGION` and `S3_FORCE_PATH_STYLE` (the same values as before), then deploy.
-2. On startup, after the migrations, the backend copies every object a person refers to that the database doesn't have yet, before it serves requests. The log shows `S3 import finished: N objects copied …, M missing in the bucket`.
-3. Set `S3_IMPORT_ENABLED=false`, remove the S3 keys and deploy again. Once the app works without the bucket, delete the bucket.
-
-The import never deletes anything from the bucket, and running it again only copies what is still missing. Locally, the same settings are `Catalog:S3Import:*`.
-
-To compare the latency of the two stores, run the opt-in storage benchmark; see [src/backend/tests/GuessWho.PerformanceTests/README.md](../src/backend/tests/GuessWho.PerformanceTests/README.md#storage-latency-benchmark-s3-vs-postgresql).
 
 ### Knowledge summaries
 
@@ -241,11 +250,11 @@ Whole Wikipedia articles can exceed 50k tokens, and the answer engine reads the 
 | `Model`, `Endpoint`, `ApiKey` | As for the answer engine. The model must fit a whole article: use a context window of at least 128k tokens |
 | `TimeoutSeconds` (300), `MaxOutputTokens` (8192), `Temperature`, `ReasoningEffort`, `UseJsonMode` (true) | Tuning |
 | `TemplatePath` | Template file to use instead of the bundled one |
-| `BackfillOnStartup` (true) | On startup, summarize every stored article that has no summary yet |
+| `BackfillOnStartup` (true) | On startup, queue a summary job for every stored article that has no summary yet and no unfinished job |
 
 The template is [`Summaries/person-summary-template.json`](../src/backend/Modules/Catalog/GuessWho.Catalog.Infrastructure/Summaries/person-summary-template.json) in `Catalog.Infrastructure`. Its keys are the fields every summary has; its values tell the model what to put there. Edit it freely (it must stay a JSON object), then call `POST /persons/{id}/knowledge/summarize` to redo existing summaries. In Docker, mount your own file and point `KNOWLEDGE_SUMMARIZER_TEMPLATE_PATH` at it to change the template without rebuilding.
 
-If summarizing fails, the article is still stored and the import result carries `summaryError`. The person keeps any previous summary; a person without one is not playable until a refresh, `summarize` call or the next startup succeeds. Summarizer calls are traced under `GuessWho.Catalog.KnowledgeSummarizer`. For local development, use the AppHost's user-secrets as for the answer engine: `Catalog:Summarizer:Provider`, `Catalog:Summarizer:Model` and `Parameters:knowledge-summarizer-api-key`.
+If summarizing fails, the article is still stored and the job fails with the summarizer's error. The person keeps any previous summary; a person without one is not playable until a retry, a `summarize` call or the summary queued on the next startup succeeds. Summarizer calls are traced under `GuessWho.Catalog.KnowledgeSummarizer`. For local development, use the AppHost's user-secrets as for the answer engine: `Catalog:Summarizer:Provider`, `Catalog:Summarizer:Model` and `Parameters:knowledge-summarizer-api-key`.
 
 ## Caching
 
@@ -311,7 +320,7 @@ Screenshots: [docs/screenshots/admin](screenshots/admin).
 
 ## Tests
 
-Backend (unit, architecture, and integration tests; the integration tests start PostgreSQL containers, plus MinIO for the S3 import test, so Docker must be running):
+Backend (unit, architecture, and integration tests; the integration tests start PostgreSQL containers, so Docker must be running):
 
 ```bash
 dotnet test --solution GuessWho.slnx

@@ -1,5 +1,6 @@
 using GuessWho.Catalog.Application.Caching;
 using GuessWho.Catalog.Application.Dashboard;
+using GuessWho.Catalog.Application.Imports;
 using GuessWho.Catalog.Application.Persons;
 using GuessWho.Catalog.Application.Puzzles;
 using GuessWho.Catalog.Contracts;
@@ -13,6 +14,9 @@ public static class DependencyInjection
     {
         services.AddSingleton<CatalogCache>();
         services.AddScoped<PersonKnowledgeImporter>();
+        services.AddScoped<PersonImportScheduler>();
+        services.AddSingleton<ImportJobProcessor>();
+        services.AddSingleton<ImportJobNotifier>();
         services.AddScoped<PersonCommands>();
         services.AddScoped<PersonQueries>();
         services.AddScoped<DailyPuzzleService>();

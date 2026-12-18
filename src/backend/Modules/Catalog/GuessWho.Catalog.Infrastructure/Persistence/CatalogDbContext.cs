@@ -1,4 +1,5 @@
 using GuessWho.Catalog.Application.Abstractions;
+using GuessWho.Catalog.Domain.Imports;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.Catalog.Domain.Puzzles;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
     public DbSet<Person> Persons => Set<Person>();
 
     public DbSet<DailyPuzzle> DailyPuzzles => Set<DailyPuzzle>();
+
+    public DbSet<PersonImportJob> ImportJobs => Set<PersonImportJob>();
 
     /// <summary>Mapped for the schema only; <see cref="Storage.PostgresObjectStore"/> reads and writes it with SQL.</summary>
     internal DbSet<StoredObjectRecord> StoredObjects => Set<StoredObjectRecord>();

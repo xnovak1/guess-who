@@ -1,3 +1,4 @@
+using GuessWho.Catalog.Domain.Imports;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.Catalog.Domain.Puzzles;
 using Microsoft.EntityFrameworkCore;
@@ -83,5 +84,30 @@ internal sealed class DailyPuzzleConfiguration : IEntityTypeConfiguration<DailyP
             .HasForeignKey(p => p.PersonId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(p => p.PersonId);
+    }
+}
+
+internal sealed class PersonImportJobConfiguration : IEntityTypeConfiguration<PersonImportJob>
+{
+    public void Configure(EntityTypeBuilder<PersonImportJob> builder)
+    {
+        builder.ToTable("person_import_jobs");
+        builder.HasKey(j => j.Id);
+        builder.Property(j => j.Id).ValueGeneratedNever();
+        builder.Property(j => j.Kind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(j => j.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(j => j.ErrorCode).HasMaxLength(PersonImportJob.MaxErrorCodeLength);
+        builder.Property(j => j.ErrorDescription).HasMaxLength(PersonImportJob.MaxErrorDescriptionLength);
+        builder.Ignore(j => j.IsFinished);
+
+        // A job is only about its person; deleting the person deletes their jobs, and a worker then finds none.
+        builder.HasOne<Person>()
+            .WithMany()
+            .HasForeignKey(j => j.PersonId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // The latest job per person (the dashboard's import status) and the unfinished jobs (startup recovery).
+        builder.HasIndex(j => new { j.PersonId, j.CreatedAt });
+        builder.HasIndex(j => j.Status);
     }
 }

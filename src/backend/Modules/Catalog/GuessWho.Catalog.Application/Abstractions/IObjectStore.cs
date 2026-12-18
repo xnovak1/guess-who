@@ -1,6 +1,6 @@
 namespace GuessWho.Catalog.Application.Abstractions;
 
-/// <summary>S3-compatible object storage for knowledge texts and images.</summary>
+/// <summary>Object storage for knowledge texts, summaries and images (PostgreSQL, <c>catalog.stored_objects</c>).</summary>
 public interface IObjectStore
 {
     Task PutAsync(string key, Stream content, string contentType, CancellationToken cancellationToken);
