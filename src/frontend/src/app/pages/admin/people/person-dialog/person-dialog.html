@@ -49,7 +49,7 @@
           </dd>
           <dt>Names</dt>
           <dd>{{ acceptedNames(done.person) }}</dd>
-          <dt>S3 folder</dt>
+          <dt>Person ID</dt>
           <dd>
             <code class="object-key wide">{{ done.person.id }}</code>
           </dd>
@@ -90,7 +90,7 @@
 
       <p class="warning">
         This removes {{ current.displayName }} from the catalog, together with the article text, its
-        summary and photo stored in S3. It can't be undone.
+        summary and photo. It can't be undone.
       </p>
 
       @if (error(); as message) {

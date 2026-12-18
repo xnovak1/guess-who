@@ -59,7 +59,7 @@ export class PeoplePage {
     { key: 'photo', label: 'Photo' },
     { key: 'knowledge', label: 'Knowledge' },
     { key: 'import', label: 'Import' },
-    { key: 'folder', label: 'S3 folder' },
+    { key: 'folder', label: 'Person ID' },
   ];
 
   private readonly api = inject(AdminApi);
