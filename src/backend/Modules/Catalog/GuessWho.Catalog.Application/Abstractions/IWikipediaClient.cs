@@ -10,6 +10,14 @@ public interface IWikipediaClient
 
     /// <summary>Downloads the lead image of an article (usually a portrait) in a web-friendly size.</summary>
     Task<Result<DownloadedImage>> GetLeadImageAsync(WikipediaArticle article, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Looks up article titles of one language edition, following redirects. The result maps each requested title
+    /// to the canonical (underscored) title of the article it leads to; titles of missing pages and of
+    /// disambiguation pages are left out.
+    /// </summary>
+    Task<Result<IReadOnlyDictionary<string, string>>> ResolveTitlesAsync(
+        string language, IReadOnlyCollection<string> titles, CancellationToken cancellationToken);
 }
 
 public sealed record WikipediaArticleContent(string Title, long RevisionId, string Text);

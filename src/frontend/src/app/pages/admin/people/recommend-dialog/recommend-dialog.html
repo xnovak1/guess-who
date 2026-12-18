@@ -1,0 +1,147 @@
+<app-modal [open]="true" labelledBy="recommend-title" (closed)="close()">
+  @switch (step()) {
+    @case ('pick') {
+      <form class="dialog" (submit)="$event.preventDefault(); recommend()">
+        <div class="top">
+          <h2 id="recommend-title" class="section-title">Recommend people</h2>
+          <button class="close" type="button" aria-label="Close" (click)="close()">×</button>
+        </div>
+
+        <p class="warning">
+          Get a list of famous people from many fields (science, sport, music, film, art, history
+          and more) who aren't in the catalog yet. You review the list before anything is added.
+        </p>
+
+        <fieldset class="counts" [disabled]="loading()">
+          <legend>How many people?</legend>
+          @for (option of counts; track option) {
+            <label class="count" [class.active]="count() === option">
+              <input
+                type="radio"
+                name="count"
+                [value]="option"
+                [checked]="count() === option"
+                (change)="setCount(option)"
+              />
+              {{ option }}
+            </label>
+          }
+        </fieldset>
+
+        @if (loading()) {
+          <p class="hint" aria-live="polite">
+            Finding people and checking their Wikipedia articles. This can take up to a minute.
+          </p>
+        }
+
+        @if (error(); as message) {
+          <p class="error" role="alert">{{ message }}</p>
+        }
+
+        <div class="actions">
+          <button type="button" class="ghost" (click)="close()">Cancel</button>
+          <button type="submit" class="primary" [disabled]="loading()">
+            {{ loading() ? 'Finding people…' : 'Get recommendations' }}
+          </button>
+        </div>
+      </form>
+    }
+    @case ('review') {
+      <form class="dialog" (submit)="$event.preventDefault(); import()">
+        <div class="top">
+          <h2 id="recommend-title" class="section-title">Review recommendations</h2>
+          <button class="close" type="button" aria-label="Close" (click)="close()">×</button>
+        </div>
+
+        <div class="list-head">
+          <span class="hint" aria-live="polite"
+            >{{ selectedCount() }} of {{ recommendations().length }} selected</span
+          >
+          <button type="button" class="link" [disabled]="importing()" (click)="toggleAll()">
+            {{ allSelected() ? 'Select none' : 'Select all' }}
+          </button>
+        </div>
+
+        <ul class="people" aria-label="Recommended people">
+          @for (person of recommendations(); track person.wikipediaUrl) {
+            <li>
+              <label class="person" [class.declined]="!isSelected(person)">
+                <input
+                  type="checkbox"
+                  [checked]="isSelected(person)"
+                  [disabled]="importing()"
+                  (change)="toggle(person, $event)"
+                />
+                <span class="person-name">{{ person.name }}</span>
+              </label>
+              <a
+                class="wiki"
+                [href]="person.wikipediaUrl"
+                target="_blank"
+                rel="noopener"
+                [attr.aria-label]="'Wikipedia article about ' + person.name"
+                >Wikipedia ↗</a
+              >
+            </li>
+          }
+        </ul>
+
+        <p class="hint">
+          Untick anyone you don't want. The rest are added and imported in the background.
+        </p>
+
+        @if (error(); as message) {
+          <p class="error" role="alert">{{ message }}</p>
+        }
+
+        <div class="actions">
+          <button type="button" class="ghost" [disabled]="importing()" (click)="back()">
+            Back
+          </button>
+          <button type="submit" class="primary" [disabled]="importing() || selectedCount() === 0">
+            @if (importing()) {
+              Adding…
+            } @else {
+              Import {{ selectedCount() }} {{ selectedCount() === 1 ? 'person' : 'people' }}
+            }
+          </button>
+        </div>
+      </form>
+    }
+    @case ('done') {
+      <div class="dialog">
+        <div class="top">
+          <h2 id="recommend-title" class="section-title">
+            {{ added().length }} {{ added().length === 1 ? 'person' : 'people' }} added
+          </h2>
+          <button class="close" type="button" aria-label="Close" (click)="close()">×</button>
+        </div>
+
+        @if (added().length) {
+          <p class="warning">
+            Their articles, summaries and photos are imported in the background. The People table
+            shows the progress.
+          </p>
+        }
+
+        @if (failed().length) {
+          <div class="failed">
+            <p class="error">Not added:</p>
+            <ul>
+              @for (item of failed(); track item.wikipediaUrl) {
+                <li>
+                  <strong>{{ item.name }}</strong>
+                  <span class="sub">{{ item.error?.description }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+
+        <div class="actions">
+          <button type="button" class="primary" (click)="close()">Done</button>
+        </div>
+      </div>
+    }
+  }
+</app-modal>

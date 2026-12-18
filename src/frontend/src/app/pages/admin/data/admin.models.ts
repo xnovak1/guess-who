@@ -112,6 +112,20 @@ export interface PersonDetails {
   readonly import?: ImportJob | null;
 }
 
+/** A famous person suggested for the catalog, whose English Wikipedia article was checked to exist. */
+export interface PersonRecommendation {
+  readonly name: string;
+  readonly wikipediaTitle: string;
+  readonly wikipediaUrl: string;
+}
+
+/** What happened to one accepted recommendation: the person added, or why not. */
+export interface RecommendationImportResult {
+  readonly wikipediaUrl: string;
+  readonly person: PersonDetails | null;
+  readonly error: { readonly code: string; readonly description: string } | null;
+}
+
 /** Adds a person from their Wikipedia article (`POST /api/catalog/admin/persons/from-wikipedia`). */
 export interface PersonFromWikipediaInput {
   readonly wikipediaUrl: string;

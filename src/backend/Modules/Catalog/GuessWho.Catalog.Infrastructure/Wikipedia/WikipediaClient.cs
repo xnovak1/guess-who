@@ -112,8 +112,65 @@ internal sealed partial class WikipediaClient(
         }
     }
 
-    private string Site(WikipediaArticle article) =>
-        string.Format(CultureInfo.InvariantCulture, options.Value.SiteUrlTemplate, article.Language);
+    public async Task<Result<IReadOnlyDictionary<string, string>>> ResolveTitlesAsync(
+        string language, IReadOnlyCollection<string> titles, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(titles);
+
+        var resolved = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var chunk in titles.Distinct(StringComparer.Ordinal).Chunk(MaxTitlesPerQuery))
+        {
+            var url = new Uri(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{Site(language)}/w/api.php?action=query&format=json&formatversion=2&redirects=1" +
+                $"&prop=pageprops&ppprop=disambiguation&titles={Uri.EscapeDataString(string.Join('|', chunk))}"));
+            try
+            {
+                var response = await http.GetFromJsonAsync<TitlesResponse>(url, cancellationToken);
+                var query = response?.Query;
+                if (query is null)
+                {
+                    return WikipediaErrors.Unavailable;
+                }
+
+                var normalized = (query.Normalized ?? []).DistinctBy(n => n.From).ToDictionary(n => n.From, n => n.To, StringComparer.Ordinal);
+                var redirects = (query.Redirects ?? []).DistinctBy(r => r.From).ToDictionary(r => r.From, r => r.To, StringComparer.Ordinal);
+                var articles = (query.Pages ?? [])
+                    .Where(page => page is { Missing: false, Invalid: false, Namespace: 0 } && page.PageProps?.Disambiguation is null)
+                    .Select(page => page.Title)
+                    .ToHashSet(StringComparer.Ordinal);
+
+                foreach (var requested in chunk)
+                {
+                    var title = normalized.GetValueOrDefault(requested, requested);
+                    title = redirects.GetValueOrDefault(title, title);
+                    if (articles.Contains(title))
+                    {
+                        resolved[requested] = title.Replace(' ', '_');
+                    }
+                }
+            }
+            // Besides HTTP and JSON errors this covers the resilience handler giving up (for example after
+            // repeated 429 answers), which throws its own exception types; only the caller's cancellation escapes.
+#pragma warning disable CA1031
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+            {
+                LogRequestFailed(exception, url);
+                return WikipediaErrors.Unavailable;
+            }
+        }
+
+        return resolved;
+    }
+
+    // The Action API looks up at most 50 titles per request for ordinary clients.
+    private const int MaxTitlesPerQuery = 50;
+
+    private string Site(WikipediaArticle article) => Site(article.Language);
+
+    private string Site(string language) =>
+        string.Format(CultureInfo.InvariantCulture, options.Value.SiteUrlTemplate, language);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Wikipedia returned {StatusCode} for {Url}")]
     private partial void LogUnexpectedStatus(Uri url, int statusCode);
@@ -135,4 +192,24 @@ internal sealed partial class WikipediaClient(
     private sealed record PageImagesPage([property: JsonPropertyName("thumbnail")] Thumbnail? Thumbnail);
 
     private sealed record Thumbnail([property: JsonPropertyName("source")] string? Source);
+
+    private sealed record TitlesResponse([property: JsonPropertyName("query")] TitlesQuery? Query);
+
+    private sealed record TitlesQuery(
+        [property: JsonPropertyName("normalized")] IReadOnlyList<TitleMapping>? Normalized,
+        [property: JsonPropertyName("redirects")] IReadOnlyList<TitleMapping>? Redirects,
+        [property: JsonPropertyName("pages")] IReadOnlyList<TitlePage>? Pages);
+
+    private sealed record TitleMapping(
+        [property: JsonPropertyName("from")] string From,
+        [property: JsonPropertyName("to")] string To);
+
+    private sealed record TitlePage(
+        [property: JsonPropertyName("title")] string Title,
+        [property: JsonPropertyName("ns")] int Namespace,
+        [property: JsonPropertyName("missing")] bool Missing,
+        [property: JsonPropertyName("invalid")] bool Invalid,
+        [property: JsonPropertyName("pageprops")] PageProps? PageProps);
+
+    private sealed record PageProps([property: JsonPropertyName("disambiguation")] string? Disambiguation);
 }

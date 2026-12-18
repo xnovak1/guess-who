@@ -6,6 +6,30 @@
   gap: 12px;
 }
 
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.recommend {
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text);
+  font-size: var(--text-label);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.recommend:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
 .add-person {
   height: 38px;
   padding: 0 16px;

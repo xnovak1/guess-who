@@ -37,7 +37,12 @@
       </select>
     </label>
   </div>
-  <button type="button" class="add-person" (click)="editing.set('new')">+ Add person</button>
+  <div class="toolbar-actions">
+    <button type="button" class="recommend" (click)="recommending.set(true)">
+      Recommend people
+    </button>
+    <button type="button" class="add-person" (click)="editing.set('new')">+ Add person</button>
+  </div>
 </div>
 
 @if (actionError(); as message) {
@@ -167,4 +172,8 @@
     (changed)="list.reload()"
     (deleted)="onSaved()"
   />
+}
+
+@if (recommending()) {
+  <app-recommend-dialog (closed)="recommending.set(false)" (imported)="list.reload()" />
 }

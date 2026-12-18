@@ -2,6 +2,7 @@ using GuessWho.Catalog.Application.Dashboard;
 using GuessWho.Catalog.Application.Imports;
 using GuessWho.Catalog.Application.Persons;
 using GuessWho.Catalog.Application.Puzzles;
+using GuessWho.Catalog.Application.Recommendations;
 using GuessWho.Catalog.Contracts;
 using GuessWho.Catalog.Domain.Imports;
 using GuessWho.SharedKernel;
@@ -32,6 +33,10 @@ internal static class AdminCatalogEndpoints
         persons.MapPost("/", CreatePerson);
         persons.MapPost("/from-wikipedia", CreatePersonFromWikipedia)
             .WithDescription("Adds a person from a Wikipedia article link and queues the import of the article text, its summary and the lead photo. Answers at once; the import runs in the background.");
+        persons.MapPost("/recommendations", RecommendPersons)
+            .WithDescription("Suggests up to 50 famous people from many fields who are not in the catalog yet, each with an English Wikipedia article that was checked to exist. Nothing is saved.");
+        persons.MapPost("/recommendations/import", ImportRecommendations)
+            .WithDescription("Adds the accepted people (at most 50) and queues their imports. Answers with the outcome for each; one failing does not stop the others.");
         persons.MapPut("/{id:guid}", UpdatePerson);
         persons.MapDelete("/{id:guid}", DeletePerson);
         persons.MapGet("/{id:guid}/image", GetImage);
@@ -149,6 +154,20 @@ internal static class AdminCatalogEndpoints
             : result.Error.ToProblem();
     }
 
+    private static async Task<Results<Ok<IReadOnlyList<PersonRecommendation>>, ProblemHttpResult>> RecommendPersons(
+        RecommendPersonsRequest request, PersonRecommendations recommendations, CancellationToken cancellationToken)
+    {
+        var result = await recommendations.RecommendAsync(request.Count, cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
+    }
+
+    private static async Task<Results<Ok<IReadOnlyList<ImportRecommendationResult>>, ProblemHttpResult>> ImportRecommendations(
+        ImportRecommendationsRequest request, PersonRecommendations recommendations, CancellationToken cancellationToken)
+    {
+        var result = await recommendations.ImportAsync(request, cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
+    }
+
     private static async Task<Results<Ok<PersonChangeResult>, ProblemHttpResult>> UpdatePerson(
         Guid id, PersonInput input, PersonCommands commands, CancellationToken cancellationToken)
     {
@@ -233,4 +252,6 @@ internal static class AdminCatalogEndpoints
     }
 
     internal sealed record SchedulePuzzleRequest(Guid PersonId);
+
+    internal sealed record RecommendPersonsRequest(int Count);
 }

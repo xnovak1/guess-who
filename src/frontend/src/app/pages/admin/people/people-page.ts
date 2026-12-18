@@ -11,6 +11,7 @@ import { DataTable, TableColumn } from '../ui/data-table/data-table';
 import { TableCell } from '../ui/data-table/table-cell';
 import { STATUS_LABELS, importBadge, importLabel, parseFlag } from '../ui/labels';
 import { PersonDialog } from './person-dialog/person-dialog';
+import { RecommendDialog } from './recommend-dialog/recommend-dialog';
 
 /** Wait after a finished job before reloading the page, so a burst of finished jobs reloads once. */
 export const RELOAD_AFTER_IMPORT_MS = 500;
@@ -28,7 +29,7 @@ export const PeopleList = pagedListStore<PersonRow, PersonFilter>({
  */
 @Component({
   selector: 'app-people-page',
-  imports: [DataTable, TableCell, DatePipe, PersonDialog],
+  imports: [DataTable, TableCell, DatePipe, PersonDialog, RecommendDialog],
   templateUrl: './people-page.html',
   styleUrls: ['../admin-common.css', './people-page.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +48,8 @@ export class PeoplePage {
   protected readonly statuses = Object.keys(STATUS_LABELS) as ScheduleStatus[];
   /** The open dialog: `'new'` adds a person, a row edits or deletes that person. */
   protected readonly editing = signal<'new' | PersonRow | null>(null);
+  /** The dialog that recommends famous people to add in one go is open. */
+  protected readonly recommending = signal(false);
 
   protected readonly columns: readonly TableColumn[] = [
     { key: 'name', label: 'Name', sortKey: 'name' },

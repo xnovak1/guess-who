@@ -14,7 +14,7 @@ A daily famous-person guessing game. Ask yes/no questions, get **Yes / No / I do
 - **Reveal and share**: a correct guess reveals the photo and name. **Share** copies a spoiler-free result (one coloured square per answer).
 - **Play without an account**: anonymous progress is kept under a cookie and merged into your account when you sign up or log in.
 - **Accounts and statistics**: streaks, solve rate, average questions, a questions-to-solve chart, the last 14 days, "faster than X% of players" and a top-10 leaderboard.
-- **Admin dashboard** (`/admin`): see today's person, add people from a Wikipedia link, schedule upcoming days, and track players and solve rates. Adding a person answers at once; the import runs in the background and its status updates live in the people table. See the [screenshots](./docs/screenshots/admin).
+- **Admin dashboard** (`/admin`): see today's person, add people from a Wikipedia link or import 10, 25 or 50 recommended famous people at once (you untick the ones you don't want), schedule upcoming days, and track players and solve rates. Adding a person answers at once; the import runs in the background and its status updates live in the people table. See the [screenshots](./docs/screenshots/admin).
 - **Mobile first**: a dark, responsive UI that works on phones and desktops.
 - **Abuse protection**: per-IP rate limits, CSRF protection, strict security headers and a locked-down database network.
 - **Observability**: metrics, traces and logs for admins in Grafana.
