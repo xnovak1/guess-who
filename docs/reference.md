@@ -333,7 +333,7 @@ Screenshots: [docs/screenshots/admin](screenshots/admin).
 
 ## Tests
 
-Backend (unit, architecture, and integration tests; the integration tests start PostgreSQL containers, plus MinIO for the S3 import test, so Docker must be running):
+Backend (unit, architecture, and integration tests; the integration tests start PostgreSQL containers, so Docker must be running):
 
 ```bash
 dotnet test --solution GuessWho.slnx
