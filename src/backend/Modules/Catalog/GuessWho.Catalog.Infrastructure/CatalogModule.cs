@@ -4,6 +4,7 @@ using GuessWho.Catalog.Application.Dashboard;
 using GuessWho.Catalog.Infrastructure.Endpoints;
 using GuessWho.Catalog.Infrastructure.Imports;
 using GuessWho.Catalog.Infrastructure.Persistence;
+using GuessWho.Catalog.Infrastructure.Recommendations;
 using GuessWho.Catalog.Infrastructure.Seeding;
 using GuessWho.Catalog.Infrastructure.Storage;
 using GuessWho.Catalog.Infrastructure.Summaries;
@@ -105,6 +106,17 @@ public static class CatalogModule
                     provider.GetRequiredService<SummaryTemplate>(),
                     provider.GetRequiredService<IOptions<KnowledgeSummarizerOptions>>(),
                     provider.GetRequiredService<ILogger<LlmKnowledgeSummarizer>>()),
+            });
+
+        // Recommendations of people to add use the summarizer's model; without one, a built-in list.
+        services.AddSingleton<IPersonRecommender>(provider =>
+            provider.GetRequiredService<IOptions<KnowledgeSummarizerOptions>>().Value.Provider switch
+            {
+                KnowledgeSummarizerProvider.Fake => new CuratedPersonRecommender(),
+                _ => new LlmPersonRecommender(
+                    provider.GetRequiredKeyedService<IChatClient>(KnowledgeSummarizerChatClientKey),
+                    provider.GetRequiredService<IOptions<KnowledgeSummarizerOptions>>(),
+                    provider.GetRequiredService<ILogger<LlmPersonRecommender>>()),
             });
 
         // Background imports: jobs are stored in catalog.person_import_jobs and handed to the worker through an

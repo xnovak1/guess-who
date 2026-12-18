@@ -191,6 +191,8 @@ To compare models on accuracy, latency and cost, run the opt-in performance test
 |---|---|
 | `GET/POST /persons`, `GET/PUT/DELETE /persons/{id}` | Manage people (name, aliases, Wikipedia language + title, active). Creating, or changing the article, answers with `{ person, import }`, where `import` is the queued job. `GET /persons/{id}` includes the latest job |
 | `POST /persons/from-wikipedia` | Add a person from an article link (`wikipediaUrl`, optional `displayName`, `aliases`); `201 Created` at once, with the queued import job |
+| `POST /persons/recommendations` | Recommend `count` (1–50) famous people who are not in the catalog yet: `[{ name, wikipediaTitle, wikipediaUrl }]`. Nothing is saved. See [Recommendations](#recommendations) |
+| `POST /persons/recommendations/import` | Add the accepted people (`{ people: [{ wikipediaUrl, displayName }] }`, at most 50) and queue their imports; answers with `{ wikipediaUrl, person, error }` for each, so one failure does not stop the others |
 | `PUT /persons/{id}/image` | Upload a photo (raw body, `image/jpeg`, `image/png` or `image/webp`) |
 | `GET /persons/{id}/image`, `GET /persons/{id}/knowledge`, `GET /persons/{id}/knowledge/summary` | Inspect stored photo / knowledge text / knowledge summary |
 | `POST /persons/{id}/knowledge/refresh` | Queue re-importing the latest Wikipedia revision and summarizing it; `202 Accepted` with the job |
@@ -226,6 +228,16 @@ How a job runs:
 4. **Report.** Each change of a job is published to the admins' server-sent events stream. The People table and the add dialog update their import status from it, reload the row's other columns when a job finishes, and reload everything after the stream reconnects.
 
 Failed jobs are not retried automatically; **Retry** in the People table (or `refresh` / `summarize`) queues a new one. The channel and the event stream are per process: with several backend instances, each runs the jobs it reads from the shared table, but an admin sees live updates only from the instance their stream is connected to (the sweep and a reload still show the truth).
+
+### Recommendations
+
+**Recommend people** on the People tab fills the catalog in bulk: the admin asks for 10, 25 or 50 people, unticks the ones they don't want, and the rest are added and imported like people added one by one.
+
+1. **Propose.** With a summarizer model configured (`Catalog:Summarizer`), that model is asked for well-known people from many fields (science, sport, music, film, literature, art, history, politics, business, exploration, …), mixed across eras, regions and genders, with their English Wikipedia titles. Everyone already in the catalog (display names and aliases) is listed as excluded. With the `Fake` summarizer, people come from a built-in list of 160 instead.
+2. **Check.** All proposed titles are looked up in one MediaWiki Action API request per 50 titles, following redirects. Missing pages, disambiguation pages and articles already in the catalog (also under another title) are dropped. If too few remain, the model is asked again for the rest, up to three times.
+3. **Import.** The accepted people are added with the names shown in the list, each with a queued import job.
+
+Model failures, timeouts (`Catalog:Summarizer:TimeoutSeconds`) and an unreachable Wikipedia answer `503` with a problem code such as `recommendations.failed` or `wikipedia.unavailable`.
 
 ### Catalog storage
 
@@ -302,7 +314,7 @@ Admins open **Admin dashboard** from the account menu (`/admin`). The route uses
 | Tab | Shows |
 |---|---|
 | Today | Today's person (photo, aliases, Wikipedia, knowledge) and today's players, solves and average questions |
-| People | Every person with their schedule status (today / planned / played / not assigned), last played and next planned date, times played, playable, active, photo, knowledge |
+| People | Every person with their schedule status (today / planned / played / not assigned), last played and next planned date, times played, playable, active, photo, knowledge. **Add person** adds one from a Wikipedia link; **Recommend people** suggests 10, 25 or 50 famous people to review and import at once |
 | Games | Today first, then the upcoming days (the next 30 plus any later scheduled day); past days with a toggle. Players, solved, solve rate, average questions. Upcoming days can be assigned a person |
 | Statistics | Players today (registered vs. anonymous) and which registered players played, players per day over the last 14 days, registered users, all-time totals and catalog size |
 

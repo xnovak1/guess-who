@@ -130,7 +130,7 @@ public sealed class LlmKnowledgeSummarizerTests : IDisposable
         options.Reasoning!.Effort.ShouldBe(ReasoningEffort.Low);
     }
 
-    private sealed class RecordingChatClient : IChatClient
+    internal sealed class RecordingChatClient : IChatClient
     {
         public string Reply { get; set; } = "{}";
 

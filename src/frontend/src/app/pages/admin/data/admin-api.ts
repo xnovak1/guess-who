@@ -13,7 +13,9 @@ import {
   PersonFilter,
   PersonFromWikipediaInput,
   PersonInput,
+  PersonRecommendation,
   PersonRow,
+  RecommendationImportResult,
   TodayOverview,
   TodayPlayerFilter,
   TodayPlayerRow,
@@ -107,6 +109,20 @@ export class AdminApi {
   /** Adds a person and queues the import of the article text, its summary and its lead photo. */
   addFromWikipedia(input: PersonFromWikipediaInput): Observable<PersonChangeResult> {
     return this.http.post<PersonChangeResult>(`${PERSONS}/from-wikipedia`, input);
+  }
+
+  /** Suggests famous people from many fields who are not in the catalog yet; nothing is saved. */
+  recommendPeople(count: number): Observable<PersonRecommendation[]> {
+    return this.http.post<PersonRecommendation[]>(`${PERSONS}/recommendations`, { count });
+  }
+
+  /** Adds the accepted people and queues their imports; the result says what happened to each. */
+  importRecommendations(
+    people: readonly PersonFromWikipediaInput[],
+  ): Observable<RecommendationImportResult[]> {
+    return this.http.post<RecommendationImportResult[]>(`${PERSONS}/recommendations/import`, {
+      people,
+    });
   }
 
   updatePerson(personId: string, input: PersonInput): Observable<PersonChangeResult> {

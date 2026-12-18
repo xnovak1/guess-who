@@ -3,6 +3,7 @@ using GuessWho.Catalog.Application.Dashboard;
 using GuessWho.Catalog.Application.Imports;
 using GuessWho.Catalog.Application.Persons;
 using GuessWho.Catalog.Application.Puzzles;
+using GuessWho.Catalog.Application.Recommendations;
 using GuessWho.Catalog.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,6 +20,7 @@ public static class DependencyInjection
         services.AddSingleton<ImportJobNotifier>();
         services.AddScoped<PersonCommands>();
         services.AddScoped<PersonQueries>();
+        services.AddScoped<PersonRecommendations>();
         services.AddScoped<DailyPuzzleService>();
         services.AddScoped<DashboardService>();
         services.AddScoped<ICatalogApi, CatalogApi>();

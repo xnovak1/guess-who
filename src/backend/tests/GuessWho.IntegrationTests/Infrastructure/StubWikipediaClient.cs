@@ -48,4 +48,15 @@ public sealed class StubWikipediaClient : IWikipediaClient
 
     public Task<Result<DownloadedImage>> GetLeadImageAsync(WikipediaArticle article, CancellationToken cancellationToken) =>
         Task.FromResult(Result.Success(new DownloadedImage(LeadImage, "image/png")));
+
+    /// <summary>Every title exists as written, except those registered as missing.</summary>
+    public Task<Result<IReadOnlyDictionary<string, string>>> ResolveTitlesAsync(
+        string language, IReadOnlyCollection<string> titles, CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<string, string> resolved = titles
+            .Where(title => !_missing.ContainsKey(title))
+            .Distinct()
+            .ToDictionary(title => title, title => title);
+        return Task.FromResult(Result.Success(resolved));
+    }
 }
