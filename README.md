@@ -14,7 +14,7 @@ A daily famous-person guessing game. Ask yes/no questions, get **Yes / No / I do
 - **Reveal and share**: a correct guess reveals the photo and name. **Share** copies a spoiler-free result (one coloured square per answer).
 - **Play without an account**: anonymous progress is kept under a cookie and merged into your account when you sign up or log in.
 - **Accounts and statistics**: streaks, solve rate, average questions, a questions-to-solve chart, the last 14 days, "faster than X% of players" and a top-10 leaderboard.
-- **Admin dashboard** (`/admin`): see today's person, add people from a Wikipedia link, schedule upcoming days, and track players and solve rates. See the [screenshots](./docs/screenshots/admin).
+- **Admin dashboard** (`/admin`): see today's person, add people from a Wikipedia link, schedule upcoming days, and track players and solve rates. Adding a person answers at once; the import runs in the background and its status updates live in the people table. See the [screenshots](./docs/screenshots/admin).
 - **Mobile first**: a dark, responsive UI that works on phones and desktops.
 - **Abuse protection**: per-IP rate limits, CSRF protection, strict security headers and a locked-down database network.
 - **Observability**: metrics, traces and logs for admins in Grafana.
@@ -24,7 +24,7 @@ A daily famous-person guessing game. Ask yes/no questions, get **Yes / No / I do
 
 ![Architecture diagram](./docs/architecture.png)
 
-The backend is a modular monolith. It has four modules (Catalog, Game, Identity, Statistics), each split into Domain, Application, Infrastructure and Contracts projects, and each with its own PostgreSQL schema. Modules talk to each other only through their `*.Contracts` projects, and architecture tests enforce this. The frontend container serves the Angular build and proxies `/api` to the backend. The database is on an internal network with no internet access.
+The backend is a modular monolith. It has four modules (Catalog, Game, Identity, Statistics), each split into Domain, Application, Infrastructure and Contracts projects, and each with its own PostgreSQL schema. Slow work (downloading and summarizing an article) runs as jobs stored in PostgreSQL and handed to a background worker through an in-process channel; admins follow their status over server-sent events. Modules talk to each other only through their `*.Contracts` projects, and architecture tests enforce this. The frontend container serves the Angular build and proxies `/api` to the backend. The database is on an internal network with no internet access.
 
 The full operational and API reference (deployment, observability, CI/CD setup, endpoints, caching, accounts) is in [docs/reference.md](./docs/reference.md).
 
@@ -46,7 +46,7 @@ The full operational and API reference (deployment, observability, CI/CD setup, 
 
 The model never browses the web and never sees the full article at question time.
 
-1. **Import**: an admin adds a person by Wikipedia link. The backend downloads the article and converts it to clean plain text (infobox facts first, references and navigation removed). It also stores the lead photo.
+1. **Import**: an admin adds a person by Wikipedia link. The backend saves the person with a queued import job and answers at once; a background worker then downloads the article and converts it to clean plain text (infobox facts first, references and navigation removed). It also stores the lead photo.
 2. **Summarize**: a summarizer model condenses the article once into a compact JSON fact sheet that follows a fixed template. A person becomes playable only when their summary exists.
 3. **Answer**: each question, name guesses included, goes to the answer engine together with the fact sheet. The engine replies `yes`, `no`, `dont_know` or `correct`.
 4. **Check**: deterministic checks run on every reply. Anything that is not exactly one of the four values, anything that mentions the person's name and any error or timeout becomes *I don't know*.

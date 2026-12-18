@@ -138,10 +138,8 @@ public sealed class ObjectStorageTests(ApiFactory factory) : IAsyncLifetime
 
     private async Task<Person> CreatePersonAsync()
     {
-        var response = await _admin.PostAsJsonAsync(
-            Persons, new PersonInput("Storage Person", [], "en", $"Storage_{Guid.NewGuid():N}"), Json, Ct);
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var created = (await response.Content.ReadFromJsonAsync<PersonChangeResult>(Json, Ct))!;
+        var created = await AdminCatalog.CreatePersonAsync(
+            _admin, new PersonInput("Storage Person", [], "en", $"Storage_{Guid.NewGuid():N}"), Ct);
 
         await using var scope = factory.Services.CreateAsyncScope();
         return (await scope.ServiceProvider.GetRequiredService<IPersonRepository>().GetAsync(created.Person.Id, Ct))!;

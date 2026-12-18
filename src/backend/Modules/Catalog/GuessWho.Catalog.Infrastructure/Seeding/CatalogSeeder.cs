@@ -1,6 +1,7 @@
 using System.Text.Json;
 using GuessWho.Catalog.Application.Abstractions;
 using GuessWho.Catalog.Application.Persons;
+using GuessWho.Catalog.Domain.Imports;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -12,16 +13,13 @@ public sealed class CatalogSeedOptions
 {
     public const string SectionName = "Catalog:Seed";
 
-    /// <summary>Adds the bundled famous people and imports their Wikipedia knowledge and photos.</summary>
+    /// <summary>Adds the bundled famous people and queues the import of their Wikipedia knowledge and photos.</summary>
     public bool Enabled { get; set; }
-
-    /// <summary>Pause between people, to stay polite to the Wikipedia API.</summary>
-    public TimeSpan DelayBetweenPeople { get; set; } = TimeSpan.FromMilliseconds(250);
 }
 
 /// <summary>
-/// Development seeding: creates the people listed in <c>Seeding/persons.json</c> that are missing and
-/// imports knowledge for any person without it. Runs in the background so startup is not delayed.
+/// Development seeding: creates the people listed in <c>Seeding/persons.json</c> that are missing and queues an
+/// import for any person without knowledge. The background import worker does the downloading and summarizing.
 /// </summary>
 internal sealed partial class CatalogSeeder(
     IServiceProvider services,
@@ -38,7 +36,7 @@ internal sealed partial class CatalogSeeder(
         }
 
         var seeds = await LoadSeedsAsync(stoppingToken);
-        int created = 0, imported = 0, failed = 0;
+        int created = 0, queued = 0, failed = 0;
 
         foreach (var seed in seeds)
         {
@@ -48,12 +46,10 @@ internal sealed partial class CatalogSeeder(
                 switch (await SeedAsync(seed, stoppingToken))
                 {
                     case SeedOutcome.Created: created++; break;
-                    case SeedOutcome.Imported: imported++; break;
+                    case SeedOutcome.Queued: queued++; break;
                     case SeedOutcome.Failed: failed++; break;
-                    case SeedOutcome.Unchanged: continue;
+                    case SeedOutcome.Unchanged: break;
                 }
-
-                await Task.Delay(options.Value.DelayBetweenPeople, stoppingToken);
             }
 #pragma warning disable CA1031 // One broken seed must not stop the others.
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -64,13 +60,14 @@ internal sealed partial class CatalogSeeder(
             }
         }
 
-        LogSeedFinished(created, imported, failed);
+        LogSeedFinished(created, queued, failed);
     }
 
     private async Task<SeedOutcome> SeedAsync(PersonSeed seed, CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();
         var persons = scope.ServiceProvider.GetRequiredService<IPersonRepository>();
+        var commands = scope.ServiceProvider.GetRequiredService<PersonCommands>();
 
         var existing = (await persons.ListAsync(cancellationToken)).FirstOrDefault(p =>
             p.Article.Language == seed.Language
@@ -78,31 +75,32 @@ internal sealed partial class CatalogSeeder(
 
         if (existing is null)
         {
-            var result = await scope.ServiceProvider.GetRequiredService<PersonCommands>()
-                .CreateAsync(new PersonInput(seed.DisplayName, seed.Aliases, seed.Language, seed.Title), cancellationToken);
-            if (result.IsFailure || result.Value.ImportError is not null)
+            var result = await commands.CreateAsync(
+                new PersonInput(seed.DisplayName, seed.Aliases, seed.Language, seed.Title), cancellationToken);
+            if (result.IsFailure)
             {
-                LogSeedIncomplete(seed.DisplayName, (result.IsFailure ? result.Error : result.Value.ImportError)!.Code);
-                return result.IsFailure ? SeedOutcome.Failed : SeedOutcome.Created;
+                LogSeedIncomplete(seed.DisplayName, result.Error.Code);
+                return SeedOutcome.Failed;
             }
 
             return SeedOutcome.Created;
         }
 
-        if (existing.Knowledge is not null)
+        var busy = await scope.ServiceProvider.GetRequiredService<IImportJobRepository>()
+            .GetPersonsWithUnfinishedJobsAsync(cancellationToken);
+        if (existing.Knowledge is not null || busy.Contains(existing.Id))
         {
             return SeedOutcome.Unchanged;
         }
 
-        var import = await scope.ServiceProvider.GetRequiredService<PersonKnowledgeImporter>()
-            .ImportAsync(existing.Id, cancellationToken);
+        var import = await commands.QueueImportAsync(existing.Id, ImportJobKind.Import, cancellationToken);
         if (import.IsFailure)
         {
             LogSeedIncomplete(seed.DisplayName, import.Error.Code);
             return SeedOutcome.Failed;
         }
 
-        return SeedOutcome.Imported;
+        return SeedOutcome.Queued;
     }
 
     private static async Task<IReadOnlyList<PersonSeed>> LoadSeedsAsync(CancellationToken cancellationToken)
@@ -113,8 +111,8 @@ internal sealed partial class CatalogSeeder(
             stream, JsonSerializerOptions.Web, cancellationToken) ?? [];
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Catalog seeding finished: {Created} created, {Imported} imported, {Failed} failed")]
-    private partial void LogSeedFinished(int created, int imported, int failed);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Catalog seeding finished: {Created} created, {Queued} imports queued, {Failed} failed")]
+    private partial void LogSeedFinished(int created, int queued, int failed);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Seeding {DisplayName} is incomplete: {ErrorCode}")]
     private partial void LogSeedIncomplete(string displayName, string errorCode);
@@ -126,7 +124,7 @@ internal sealed partial class CatalogSeeder(
     {
         Unchanged,
         Created,
-        Imported,
+        Queued,
         Failed,
     }
 

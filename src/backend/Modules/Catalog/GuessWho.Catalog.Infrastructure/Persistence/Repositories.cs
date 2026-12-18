@@ -1,4 +1,5 @@
 using GuessWho.Catalog.Application.Abstractions;
+using GuessWho.Catalog.Domain.Imports;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.Catalog.Domain.Puzzles;
 using Microsoft.EntityFrameworkCore;
@@ -62,4 +63,61 @@ internal sealed class DailyPuzzleRepository(CatalogDbContext db) : IDailyPuzzleR
             return false;
         }
     }
+}
+
+internal sealed class ImportJobRepository(CatalogDbContext db) : IImportJobRepository
+{
+    public Task<PersonImportJob?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        db.ImportJobs.SingleOrDefaultAsync(j => j.Id == id, cancellationToken);
+
+    public Task<PersonImportJob?> GetLatestAsync(Guid personId, CancellationToken cancellationToken) =>
+        db.ImportJobs
+            .Where(j => j.PersonId == personId)
+            .OrderByDescending(j => j.CreatedAt)
+            .ThenByDescending(j => j.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PersonImportJob>> ListUnfinishedAsync(Guid personId, CancellationToken cancellationToken) =>
+        await db.ImportJobs
+            .Where(j => j.PersonId == personId && (j.Status == ImportJobStatus.Queued || j.Status == ImportJobStatus.Running))
+            .OrderBy(j => j.CreatedAt)
+            .ThenBy(j => j.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> ListQueuedIdsAsync(CancellationToken cancellationToken) =>
+        await db.ImportJobs
+            .Where(j => j.Status == ImportJobStatus.Queued)
+            .OrderBy(j => j.CreatedAt)
+            .ThenBy(j => j.Id)
+            .Select(j => j.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlySet<Guid>> GetPersonsWithUnfinishedJobsAsync(CancellationToken cancellationToken) =>
+        (await db.ImportJobs
+            .Where(j => j.Status == ImportJobStatus.Queued || j.Status == ImportJobStatus.Running)
+            .Select(j => j.PersonId)
+            .Distinct()
+            .ToListAsync(cancellationToken))
+        .ToHashSet();
+
+    public void Add(PersonImportJob job) => db.ImportJobs.Add(job);
+
+    public async Task<bool> TryClaimAsync(Guid id, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await db.ImportJobs
+            .Where(j => j.Id == id && j.Status == ImportJobStatus.Queued)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(j => j.Status, ImportJobStatus.Running)
+                    .SetProperty(j => j.Attempts, j => j.Attempts + 1)
+                    .SetProperty(j => j.StartedAt, (DateTimeOffset?)now),
+                cancellationToken) == 1;
+
+    public Task<int> RequeueRunningAsync(CancellationToken cancellationToken) =>
+        db.ImportJobs
+            .Where(j => j.Status == ImportJobStatus.Running)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(j => j.Status, ImportJobStatus.Queued)
+                    .SetProperty(j => j.StartedAt, (DateTimeOffset?)null),
+                cancellationToken);
 }

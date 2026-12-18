@@ -46,3 +46,41 @@
 .name:focus-visible .edit {
   color: var(--color-accent);
 }
+
+/* The import column: the status badge, a retry button after a failure, and why it failed. */
+.import {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 26ch;
+}
+
+.import .sub {
+  flex-basis: 100%;
+}
+
+.error-text {
+  color: var(--color-no);
+}
+
+.retry {
+  padding: 2px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-meta);
+  cursor: pointer;
+}
+
+.retry:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.retry:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

@@ -49,6 +49,7 @@ services:
       Identity__Admin__Username: ${ADMIN_USERNAME:-admin}
       Identity__Admin__Password: ${ADMIN_PASSWORD:-}
       Catalog__Seed__Enabled: ${SEED_CATALOG:-true}
+      Catalog__Imports__Workers: ${IMPORT_WORKERS:-2}
       AnswerEngine__Provider: ${ANSWER_ENGINE_PROVIDER:-Fake}
       AnswerEngine__Model: ${ANSWER_ENGINE_MODEL:-}
       AnswerEngine__Endpoint: ${ANSWER_ENGINE_ENDPOINT:-}

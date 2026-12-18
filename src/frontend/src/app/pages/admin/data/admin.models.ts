@@ -18,6 +18,29 @@ export interface PageQuery {
 
 export type ScheduleStatus = 'NotAssigned' | 'Played' | 'Planned' | 'Today';
 
+/** `Import` downloads the Wikipedia article (and photo) and summarizes it; `Summarize` only summarizes again. */
+export type ImportJobKind = 'Import' | 'Summarize';
+
+export type ImportJobStatus = 'Queued' | 'Running' | 'Succeeded' | 'Failed';
+
+/**
+ * A background import job (`/api/catalog/admin/import-jobs`). The server-sent events stream sends one each time
+ * a job is queued, starts or finishes.
+ */
+export interface ImportJob {
+  readonly id: string;
+  readonly personId: string;
+  readonly kind: ImportJobKind;
+  readonly status: ImportJobStatus;
+  /** Times a worker has started it; more than one after a restart interrupted it. */
+  readonly attempts: number;
+  /** Why it failed; `null` unless `status` is `'Failed'`. */
+  readonly error: { readonly code: string; readonly description: string } | null;
+  readonly createdAt: string;
+  readonly startedAt: string | null;
+  readonly finishedAt: string | null;
+}
+
 export interface PersonRow {
   readonly id: string;
   readonly displayName: string;
@@ -33,6 +56,8 @@ export interface PersonRow {
   readonly lastPlayed: string | null;
   readonly nextPlanned: string | null;
   readonly timesPlayed: number;
+  /** The latest background import job; `null` for people imported before jobs existed. */
+  readonly import: ImportJob | null;
 }
 
 export interface PersonFilter {
@@ -83,12 +108,8 @@ export interface PersonDetails {
     readonly length: number;
     readonly createdAt: string;
   } | null;
-}
-
-/** Result of summarizing the stored article again (`POST …/knowledge/summarize`). */
-export interface KnowledgeSummaryResult {
-  readonly revisionId: number;
-  readonly length: number;
+  /** The latest background import job, when the backend looked it up (`GET /persons/{id}`). */
+  readonly import?: ImportJob | null;
 }
 
 /** Adds a person from their Wikipedia article (`POST /api/catalog/admin/persons/from-wikipedia`). */
@@ -108,19 +129,11 @@ export interface PersonInput {
   readonly isActive: boolean;
 }
 
+/** Result of adding or changing a person; the response does not wait for the import. */
 export interface PersonChangeResult {
   readonly person: PersonDetails;
-  /** `null` when the import of the article failed; `importError` says why. */
-  readonly import: {
-    readonly revisionId: number;
-    readonly length: number;
-    readonly imageImported: boolean;
-    readonly exceedsRecommendedLength: boolean;
-    /** Characters of the new summary; `null` when summarizing failed (`summaryError` says why). */
-    readonly summaryLength: number | null;
-    readonly summaryError: { readonly code: string; readonly description: string } | null;
-  } | null;
-  readonly importError: { readonly code: string; readonly description: string } | null;
+  /** The queued import of the article, when the change needs one (a new person or a new article). */
+  readonly import: ImportJob | null;
 }
 
 export interface DaySummary {

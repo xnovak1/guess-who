@@ -71,7 +71,7 @@ public sealed class KnowledgeSummarizerOptions
     /// </summary>
     public string? TemplatePath { get; set => field = Blank(value); }
 
-    /// <summary>On startup, create the missing summaries of people whose article is already stored.</summary>
+    /// <summary>On startup, queue a summary job for every person whose article is stored but not summarized.</summary>
     public bool BackfillOnStartup { get; set; } = true;
 
     public string ResolvedTemplatePath =>

@@ -30,11 +30,7 @@ public sealed class StatisticsApiTests(ApiFactory factory) : IAsyncLifetime
         factory.AnswerEngine.RawOutput = """{"answer":"no"}""";
 
         using var admin = factory.CreateClient(Roles.Admin);
-        (await admin.PostAsJsonAsync(
-            "/api/catalog/admin/persons",
-            new PersonInput("Stats Test Person", [], "en", $"Stats_Test_{Guid.NewGuid():N}"),
-            Json,
-            Ct)).EnsureSuccessStatusCode();
+        await AdminCatalog.CreatePersonAsync(admin, new PersonInput("Stats Test Person", [], "en", $"Stats_Test_{Guid.NewGuid():N}"), Ct);
 
         await using var scope = factory.Services.CreateAsyncScope();
         var today = scope.ServiceProvider.GetRequiredService<IClock>().Today;

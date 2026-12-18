@@ -35,11 +35,7 @@ public sealed class GameApiTests(ApiFactory factory) : IAsyncLifetime
 
         // Today's person is whoever the catalog resolves; make sure someone is playable first.
         using var admin = factory.CreateClient(Roles.Admin);
-        (await admin.PostAsJsonAsync(
-            "/api/catalog/admin/persons",
-            new PersonInput("Game Test Person", ["Gamer Alias"], "en", $"Game_Test_{Guid.NewGuid():N}"),
-            Json,
-            Ct)).EnsureSuccessStatusCode();
+        await AdminCatalog.CreatePersonAsync(admin, new PersonInput("Game Test Person", ["Gamer Alias"], "en", $"Game_Test_{Guid.NewGuid():N}"), Ct);
 
         await using var scope = factory.Services.CreateAsyncScope();
         var today = scope.ServiceProvider.GetRequiredService<IClock>().Today;

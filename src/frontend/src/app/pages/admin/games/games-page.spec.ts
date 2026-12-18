@@ -43,6 +43,7 @@ const candidate: PersonRow = {
   lastPlayed: null,
   nextPlanned: null,
   timesPlayed: 0,
+  import: null,
 };
 
 describe('GamesPage', () => {

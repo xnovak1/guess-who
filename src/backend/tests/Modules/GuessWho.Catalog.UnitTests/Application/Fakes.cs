@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using GuessWho.Catalog.Application.Abstractions;
+using GuessWho.Catalog.Domain.Imports;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.Catalog.Domain.Puzzles;
 
@@ -115,4 +116,58 @@ internal sealed class InMemoryObjectStore : IObjectStore
     }
 
     public string Text(string key) => System.Text.Encoding.UTF8.GetString(Objects[key].Content);
+}
+
+internal sealed class InMemoryImportJobRepository : IImportJobRepository
+{
+    public List<PersonImportJob> Items { get; } = [];
+
+    /// <summary>Simulates another worker claiming every job first.</summary>
+    public bool ClaimedElsewhere { get; set; }
+
+    public Task<PersonImportJob?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(j => j.Id == id));
+
+    public Task<PersonImportJob?> GetLatestAsync(Guid personId, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.Where(j => j.PersonId == personId).OrderByDescending(j => j.CreatedAt).ThenByDescending(j => j.Id).FirstOrDefault());
+
+    public Task<IReadOnlyList<PersonImportJob>> ListUnfinishedAsync(Guid personId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<PersonImportJob>>(
+            Items.Where(j => j.PersonId == personId && !j.IsFinished).OrderBy(j => j.CreatedAt).ToList());
+
+    public Task<IReadOnlyList<Guid>> ListQueuedIdsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>(
+            Items.Where(j => j.Status == ImportJobStatus.Queued).OrderBy(j => j.CreatedAt).Select(j => j.Id).ToList());
+
+    public Task<IReadOnlySet<Guid>> GetPersonsWithUnfinishedJobsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlySet<Guid>>(Items.Where(j => !j.IsFinished).Select(j => j.PersonId).ToHashSet());
+
+    public void Add(PersonImportJob job) => Items.Add(job);
+
+    public Task<bool> TryClaimAsync(Guid id, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var job = Items.SingleOrDefault(j => j.Id == id);
+        if (ClaimedElsewhere || job is not { Status: ImportJobStatus.Queued })
+        {
+            return Task.FromResult(false);
+        }
+
+        job.Start(now);
+        return Task.FromResult(true);
+    }
+
+    public Task<int> RequeueRunningAsync(CancellationToken cancellationToken)
+    {
+        var running = Items.Where(j => j.Status == ImportJobStatus.Running).ToList();
+        running.ForEach(j => j.Requeue());
+        return Task.FromResult(running.Count);
+    }
+}
+
+/// <summary>Records the job ids handed to the workers instead of running them.</summary>
+internal sealed class RecordingImportJobDispatcher : IImportJobDispatcher
+{
+    public List<Guid> Dispatched { get; } = [];
+
+    public void Dispatch(Guid jobId) => Dispatched.Add(jobId);
 }

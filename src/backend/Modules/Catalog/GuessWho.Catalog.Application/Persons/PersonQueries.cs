@@ -1,10 +1,11 @@
 using GuessWho.Catalog.Application.Abstractions;
+using GuessWho.Catalog.Application.Imports;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.SharedKernel;
 
 namespace GuessWho.Catalog.Application.Persons;
 
-public sealed class PersonQueries(IPersonRepository persons, IObjectStore storage)
+public sealed class PersonQueries(IPersonRepository persons, IImportJobRepository jobs, IObjectStore storage)
 {
     public async Task<IReadOnlyList<PersonDetails>> ListAsync(CancellationToken cancellationToken) =>
         (await persons.ListAsync(cancellationToken)).Select(PersonDetails.From).ToList();
@@ -12,7 +13,19 @@ public sealed class PersonQueries(IPersonRepository persons, IObjectStore storag
     public async Task<Result<PersonDetails>> GetAsync(Guid personId, CancellationToken cancellationToken)
     {
         var person = await persons.GetAsync(personId, cancellationToken);
-        return person is null ? PersonErrors.NotFound : PersonDetails.From(person);
+        if (person is null)
+        {
+            return PersonErrors.NotFound;
+        }
+
+        var job = await jobs.GetLatestAsync(personId, cancellationToken);
+        return PersonDetails.From(person, job is null ? null : ImportJobDetails.From(job));
+    }
+
+    public async Task<Result<ImportJobDetails>> GetImportJobAsync(Guid jobId, CancellationToken cancellationToken)
+    {
+        var job = await jobs.GetAsync(jobId, cancellationToken);
+        return job is null ? ImportJobErrors.NotFound : ImportJobDetails.From(job);
     }
 
     public async Task<Result<string>> GetKnowledgeTextAsync(Guid personId, CancellationToken cancellationToken)

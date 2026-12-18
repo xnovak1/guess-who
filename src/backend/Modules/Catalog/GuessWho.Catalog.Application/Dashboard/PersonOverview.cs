@@ -1,3 +1,4 @@
+using GuessWho.Catalog.Application.Imports;
 using GuessWho.SharedKernel.Paging;
 
 namespace GuessWho.Catalog.Application.Dashboard;
@@ -23,6 +24,7 @@ public enum ScheduleStatus
 /// <param name="NextPlanned">The earliest future day the person is scheduled for.</param>
 /// <param name="TimesPlayed">Days up to today the person was the puzzle.</param>
 /// <param name="HasSummary">The compact fact sheet the answer engine needs exists.</param>
+/// <param name="Import">The person's latest background import job; <c>null</c> for people imported before jobs existed.</param>
 public sealed record PersonOverviewRow(
     Guid Id,
     string DisplayName,
@@ -35,7 +37,8 @@ public sealed record PersonOverviewRow(
     ScheduleStatus Status,
     DateOnly? LastPlayed,
     DateOnly? NextPlanned,
-    int TimesPlayed);
+    int TimesPlayed,
+    ImportJobDetails? Import = null);
 
 /// <param name="Search">Matches the display name or an alias, ignoring case.</param>
 public sealed record PersonOverviewFilter(string? Search, ScheduleStatus? Status, bool? Active, bool? Playable);

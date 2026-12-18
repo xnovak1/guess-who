@@ -1,6 +1,7 @@
 using GuessWho.Catalog.Application;
 using GuessWho.Catalog.Application.Abstractions;
 using GuessWho.Catalog.Application.Caching;
+using GuessWho.Catalog.Application.Imports;
 using GuessWho.Catalog.Application.Persons;
 using GuessWho.Catalog.Application.Puzzles;
 using GuessWho.Catalog.Domain.Persons;
@@ -46,6 +47,13 @@ internal sealed class CatalogTestContext
 
     public InMemoryObjectStore Storage { get; } = new();
 
+    public InMemoryImportJobRepository ImportJobs { get; } = new();
+
+    public RecordingImportJobDispatcher Dispatcher { get; } = new();
+
+    /// <summary>One notifier per test, like the app's singleton.</summary>
+    public ImportJobNotifier Notifier { get; } = new();
+
     public IWikipediaClient Wikipedia { get; }
 
     /// <summary>Summarizes every text to <see cref="SummaryOf"/> unless a test says otherwise.</summary>
@@ -60,11 +68,41 @@ internal sealed class CatalogTestContext
         Persons, UnitOfWork, Storage, Wikipedia, Summarizer, Cache, Clock, Microsoft.Extensions.Options.Options.Create(Options),
         NullLogger<PersonKnowledgeImporter>.Instance);
 
+    public PersonImportScheduler Scheduler => new(
+        ImportJobs, Persons, UnitOfWork, Dispatcher, Notifier, Clock, NullLogger<PersonImportScheduler>.Instance);
+
     public PersonCommands PersonCommands => new(
-        Persons, Puzzles, UnitOfWork, Storage, Importer, Cache, Microsoft.Extensions.Options.Options.Create(Options),
+        Persons, Puzzles, UnitOfWork, Storage, Scheduler, Cache, Microsoft.Extensions.Options.Options.Create(Options),
         NullLogger<PersonCommands>.Instance);
 
-    public PersonQueries PersonQueries => new(Persons, Storage);
+    public PersonQueries PersonQueries => new(Persons, ImportJobs, Storage);
+
+    /// <summary>Runs jobs over this context's fakes, as the background worker does over the app's services.</summary>
+    public ImportJobProcessor Processor
+    {
+        get
+        {
+            var services = new ServiceCollection();
+            services.AddSingleton<IImportJobRepository>(ImportJobs);
+            services.AddSingleton<ICatalogUnitOfWork>(UnitOfWork);
+            services.AddTransient(_ => Importer);
+            return new ImportJobProcessor(
+                services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+                Notifier,
+                Clock,
+                NullLogger<ImportJobProcessor>.Instance);
+        }
+    }
+
+    /// <summary>Runs every job handed to the dispatcher so far, in order, like the worker would.</summary>
+    public async Task RunDispatchedJobsAsync(CancellationToken cancellationToken)
+    {
+        var processor = Processor;
+        foreach (var jobId in Dispatcher.Dispatched.ToList())
+        {
+            await processor.ProcessAsync(jobId, cancellationToken);
+        }
+    }
 
     public DailyPuzzleService PuzzleService => new(Persons, Puzzles, UnitOfWork, Cache, Clock);
 

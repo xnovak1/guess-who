@@ -164,3 +164,33 @@
   color: var(--color-no);
   font-size: var(--text-label);
 }
+
+/* A background job in progress: a pulsing dot before the label. */
+.badge.running {
+  background: var(--color-accent-tint);
+  color: var(--color-accent);
+}
+
+.badge.running::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+  animation: badge-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes badge-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge.running::before {
+    animation: none;
+  }
+}

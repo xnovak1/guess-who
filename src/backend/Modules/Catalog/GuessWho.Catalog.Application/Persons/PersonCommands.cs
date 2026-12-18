@@ -1,5 +1,7 @@
 using GuessWho.Catalog.Application.Abstractions;
 using GuessWho.Catalog.Application.Caching;
+using GuessWho.Catalog.Application.Imports;
+using GuessWho.Catalog.Domain.Imports;
 using GuessWho.Catalog.Domain.Persons;
 using GuessWho.SharedKernel;
 using Microsoft.Extensions.Logging;
@@ -13,7 +15,7 @@ public sealed partial class PersonCommands(
     IDailyPuzzleRepository puzzles,
     ICatalogUnitOfWork unitOfWork,
     IObjectStore storage,
-    PersonKnowledgeImporter importer,
+    PersonImportScheduler imports,
     CatalogCache cache,
     IOptions<CatalogOptions> options,
     ILogger<PersonCommands> logger)
@@ -39,14 +41,16 @@ public sealed partial class PersonCommands(
             person.Value.Deactivate();
         }
 
+        // The person and their import job are saved together; the article is downloaded in the background.
         persons.Add(person.Value);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        var job = await imports.ScheduleAsync(person.Value.Id, ImportJobKind.Import, cancellationToken);
 
-        return await ImportAndDescribeAsync(person.Value, cancellationToken);
+        return new PersonChangeResult(PersonDetails.From(person.Value, job), job);
     }
 
     /// <summary>
-    /// Adds a person from the link of their Wikipedia article, then stores the article text and its lead photo.
+    /// Adds a person from the link of their Wikipedia article and queues the import of the article text, its
+    /// summary and its lead photo.
     /// </summary>
     public async Task<Result<PersonChangeResult>> CreateFromWikipediaAsync(
         PersonFromWikipediaInput input, CancellationToken cancellationToken)
@@ -103,20 +107,45 @@ public sealed partial class PersonCommands(
             person.Deactivate();
         }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        await cache.InvalidatePersonAsync(person.Id, cancellationToken);
-
+        // A new article needs a new import, saved in the same transaction as the change.
+        ImportJobDetails? job = null;
         if (update.Value.Count > 0)
         {
-            foreach (var staleKey in update.Value)
-            {
-                await DeleteQuietlyAsync(staleKey, cancellationToken);
-            }
-
-            return await ImportAndDescribeAsync(person, cancellationToken);
+            job = await imports.ScheduleAsync(person.Id, ImportJobKind.Import, cancellationToken);
+        }
+        else
+        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
-        return new PersonChangeResult(PersonDetails.From(person), null, null);
+        await cache.InvalidatePersonAsync(person.Id, cancellationToken);
+        foreach (var staleKey in update.Value)
+        {
+            await DeleteQuietlyAsync(staleKey, cancellationToken);
+        }
+
+        return new PersonChangeResult(PersonDetails.From(person, job), job);
+    }
+
+    /// <summary>
+    /// Queues downloading the latest article revision and summarizing it (<see cref="ImportJobKind.Import"/>), or
+    /// only summarizing the stored article again (<see cref="ImportJobKind.Summarize"/>).
+    /// </summary>
+    public async Task<Result<ImportJobDetails>> QueueImportAsync(
+        Guid personId, ImportJobKind kind, CancellationToken cancellationToken)
+    {
+        var person = await persons.GetAsync(personId, cancellationToken);
+        if (person is null)
+        {
+            return PersonErrors.NotFound;
+        }
+
+        if (kind == ImportJobKind.Summarize && person.Knowledge is null)
+        {
+            return PersonErrors.KnowledgeMissing;
+        }
+
+        return await imports.ScheduleAsync(person.Id, kind, cancellationToken);
     }
 
     public async Task<Result> DeleteAsync(Guid personId, CancellationToken cancellationToken)
@@ -188,15 +217,6 @@ public sealed partial class PersonCommands(
         }
 
         return PersonDetails.From(person);
-    }
-
-    private async Task<Result<PersonChangeResult>> ImportAndDescribeAsync(Person person, CancellationToken cancellationToken)
-    {
-        var import = await importer.ImportAsync(person.Id, cancellationToken);
-        return new PersonChangeResult(
-            PersonDetails.From(person),
-            import.IsSuccess ? import.Value : null,
-            import.IsFailure ? import.Error : null);
     }
 
     /// <summary>Reads the whole stream, or returns <c>null</c> when it is longer than <paramref name="limit"/>.</summary>
